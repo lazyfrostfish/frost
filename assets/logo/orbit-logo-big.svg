@@ -1,0 +1,7 @@
+<!-- Orbit logo, large: an orbit ellipse encircling the core, with its satellite. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="24" cy="24" r="14" />
+  <ellipse cx="24" cy="24" rx="21" ry="8" transform="rotate(-30 24 24)" stroke-width="1.6" opacity="0.55" />
+  <circle cx="24" cy="24" r="4" fill="currentColor" stroke="none" />
+  <circle cx="42.2" cy="13.5" r="3.4" fill="currentColor" stroke="none" />
+</svg>

@@ -1,0 +1,8 @@
+.icon {
+  flex: none;
+  display: inline-block;
+  vertical-align: middle;
+}
+.mono {
+  color: var(--icon-color, currentColor);
+}

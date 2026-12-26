@@ -1,0 +1,11 @@
+{
+  "name": "Orbit",
+  "identifier": "com.orbit.ide",
+  "version": "1.0.0",
+  "main": ".",
+  "out": "dist",
+  "icon": "assets/icons/app-1024.png",
+  "windows": {
+    "icon": "assets/icons/app.ico"
+  }
+}

@@ -1,0 +1,3584 @@
+[
+  {
+    "id": "arduino",
+    "name": "Arduino",
+    "extensions": [
+      "ino"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "C++",
+    "servers": [
+      {
+        "name": "arduino-language-server",
+        "command": "arduino-language-server",
+        "args": [],
+        "install": "Install Arduino IDE 2 (includes Arduino Language Server, Arduino CLI and clangd) and the board's core. Configure the server command and arguments in Settings > Languages & Frameworks > Language Servers, or set languages.arduino.cli, languages.arduino.clangd, languages.arduino.languageServer and languages.arduino.cliConfig in settings.toml. Set the board FQBN in sketch.yaml or languages.arduino.fqbn in settings.toml.",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "arkts",
+    "name": "ArkTS",
+    "extensions": [
+      "ets"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "TypeScript",
+    "servers": [
+      {
+        "name": "arkts",
+        "command": "arkts-lsp",
+        "args": [],
+        "install": "In Settings › Languages & Frameworks › Language Servers, select arkts and set Executable › Path to your server.",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "asciidoc",
+    "name": "AsciiDoc",
+    "extensions": [
+      "adoc",
+      "asciidoc"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "AsciiDoc",
+    "servers": []
+  },
+  {
+    "id": "asm",
+    "name": "Assembly",
+    "extensions": [
+      "asm",
+      "s"
+    ],
+    "filenames": [],
+    "lineComment": "",
+    "blockComment": [],
+    "tabSize": 8,
+    "insertSpaces": false,
+    "uiMode": "C",
+    "servers": [
+      {
+        "name": "asm-lsp",
+        "command": "asm-lsp",
+        "args": [],
+        "install": "cargo install asm-lsp (https://github.com/bergercookie/asm-lsp)",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "astro",
+    "name": "Astro",
+    "extensions": [
+      "astro"
+    ],
+    "filenames": [],
+    "lineComment": "",
+    "blockComment": [
+      "<!--",
+      "-->"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "Astro",
+    "servers": [
+      {
+        "name": "astro-ls",
+        "command": "astro-ls",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g @astrojs/language-server typescript@6",
+        "fallback": false
+      },
+      {
+        "name": "oxlint",
+        "command": "oxlint",
+        "args": [
+          "--lsp"
+        ],
+        "install": "npm i -D oxlint",
+        "fallback": false
+      },
+      {
+        "name": "eslint",
+        "command": "vscode-eslint-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g vscode-langservers-extracted",
+        "fallback": false
+      },
+      {
+        "name": "tailwindcss-language-server",
+        "command": "tailwindcss-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g @tailwindcss/language-server",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "axaml",
+    "name": "Avalonia XAML",
+    "extensions": [
+      "axaml"
+    ],
+    "filenames": [],
+    "lineComment": "",
+    "blockComment": [
+      "<!--",
+      "-->"
+    ],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "XML",
+    "servers": [
+      {
+        "name": "axsg-lsp",
+        "command": "axsg-lsp",
+        "args": [],
+        "install": "dotnet tool install --global XamlToCSharpGenerator.LanguageServer.Tool --prerelease (https://github.com/wieslawsoltes/XamlToCSharpGenerator)",
+        "fallback": false
+      },
+      {
+        "name": "lemminx",
+        "command": "lemminx",
+        "args": [],
+        "install": "Install Eclipse LemMinX (https://github.com/redhat-developer/vscode-xml/releases) and put the lemminx binary on PATH",
+        "fallback": true
+      }
+    ]
+  },
+  {
+    "id": "bat",
+    "name": "Batch",
+    "extensions": [
+      "bat",
+      "cmd"
+    ],
+    "filenames": [],
+    "lineComment": "@REM",
+    "blockComment": [],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "Batch",
+    "servers": []
+  },
+  {
+    "id": "blade",
+    "name": "Blade",
+    "extensions": [
+      "blade.php"
+    ],
+    "filenames": [],
+    "lineComment": "",
+    "blockComment": [
+      "{{--",
+      "--}}"
+    ],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "Blade",
+    "servers": [
+      {
+        "name": "intelephense",
+        "command": "intelephense",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g intelephense",
+        "fallback": false
+      },
+      {
+        "name": "phpantom",
+        "command": "phpantom_lsp",
+        "args": [],
+        "install": "Install PHPantom in Settings › Languages & Frameworks › Language Servers",
+        "fallback": true
+      },
+      {
+        "name": "phpactor",
+        "command": "phpactor",
+        "args": [
+          "language-server"
+        ],
+        "install": "Install Phpactor in Settings › Languages & Frameworks › Language Servers (it runs on PHP)",
+        "fallback": true
+      },
+      {
+        "name": "phoxite",
+        "command": "phoxite-lsp",
+        "args": [],
+        "install": "Install Phoxite in Settings › Languages & Frameworks › Language Servers",
+        "fallback": true
+      },
+      {
+        "name": "devsense-php-ls",
+        "command": "devsense-php-ls",
+        "args": [],
+        "install": "npm i -g devsense-php-ls",
+        "fallback": true
+      },
+      {
+        "name": "laravel-lsp",
+        "command": "laravel-lsp",
+        "args": [],
+        "install": "composer global require laravel/lsp",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "c",
+    "name": "C",
+    "extensions": [
+      "c",
+      "h"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "C",
+    "servers": [
+      {
+        "name": "sourcekit-lsp",
+        "command": "sourcekit-lsp",
+        "args": [],
+        "install": "Ships with the Swift toolchain / Xcode (xcrun sourcekit-lsp); https://www.swift.org/install",
+        "fallback": false
+      },
+      {
+        "name": "clangd",
+        "command": "clangd",
+        "args": [
+          "--background-index",
+          "--header-insertion=never"
+        ],
+        "install": "Install clangd (LLVM): brew install llvm, apt install clangd, or https://clangd.llvm.org/installation",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "clojure",
+    "name": "Clojure",
+    "extensions": [
+      "clj",
+      "cljs",
+      "cljc",
+      "cljd",
+      "edn",
+      "bb"
+    ],
+    "filenames": [
+      "deps.edn",
+      "project.clj",
+      "bb.edn"
+    ],
+    "lineComment": ";",
+    "blockComment": [],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "Clojure",
+    "servers": [
+      {
+        "name": "clojure-lsp",
+        "command": "clojure-lsp",
+        "args": [],
+        "install": "brew install clojure-lsp/brew/clojure-lsp-native",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "cmake",
+    "name": "CMake",
+    "extensions": [
+      "cmake"
+    ],
+    "filenames": [
+      "CMakeLists.txt",
+      "CMakeCache.txt"
+    ],
+    "lineComment": "#",
+    "blockComment": [
+      "#[[",
+      "]]"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "CMake",
+    "servers": [
+      {
+        "name": "neocmakelsp",
+        "command": "neocmakelsp",
+        "args": [
+          "stdio"
+        ],
+        "install": "cargo install neocmakelsp (https://github.com/neocmakelsp/neocmakelsp)",
+        "fallback": false
+      },
+      {
+        "name": "cmake-language-server",
+        "command": "cmake-language-server",
+        "args": [],
+        "install": "pip install cmake-language-server",
+        "fallback": true
+      }
+    ]
+  },
+  {
+    "id": "cpp",
+    "name": "C++",
+    "extensions": [
+      "cpp",
+      "cc",
+      "cxx",
+      "c++",
+      "hpp",
+      "hh",
+      "hxx",
+      "h++",
+      "ipp",
+      "tpp",
+      "inl",
+      "ixx",
+      "cppm"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "C++",
+    "servers": [
+      {
+        "name": "sourcekit-lsp",
+        "command": "sourcekit-lsp",
+        "args": [],
+        "install": "Ships with the Swift toolchain / Xcode (xcrun sourcekit-lsp); https://www.swift.org/install",
+        "fallback": false
+      },
+      {
+        "name": "clangd",
+        "command": "clangd",
+        "args": [
+          "--background-index",
+          "--header-insertion=never"
+        ],
+        "install": "Install clangd (LLVM): brew install llvm, apt install clangd, or https://clangd.llvm.org/installation",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "csharp",
+    "name": "C#",
+    "extensions": [
+      "cs",
+      "csx"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "C#",
+    "servers": [
+      {
+        "name": "roslyn-language-server",
+        "command": "roslyn-language-server",
+        "args": [
+          "--stdio",
+          "--autoLoadProjects",
+          "--telemetryLevel",
+          "off"
+        ],
+        "install": "Install Roslyn (C#) in Settings › Languages & Frameworks › Language Servers (needs the .NET 10 SDK), or csharp-ls for older SDKs",
+        "fallback": false
+      },
+      {
+        "name": "csharp-ls",
+        "command": "csharp-ls",
+        "args": [],
+        "install": "dotnet tool install --global csharp-ls",
+        "fallback": true
+      }
+    ]
+  },
+  {
+    "id": "css",
+    "name": "CSS",
+    "extensions": [
+      "css",
+      "pcss",
+      "postcss"
+    ],
+    "filenames": [],
+    "lineComment": "",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "CSS",
+    "servers": [
+      {
+        "name": "vscode-css-language-server",
+        "command": "vscode-css-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g vscode-langservers-extracted",
+        "fallback": false
+      },
+      {
+        "name": "biome",
+        "command": "biome",
+        "args": [
+          "lsp-proxy"
+        ],
+        "install": "npm i -D @biomejs/biome",
+        "fallback": false
+      },
+      {
+        "name": "stylelint",
+        "command": "stylelint-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g @stylelint/language-server",
+        "fallback": false
+      },
+      {
+        "name": "vtsls",
+        "command": "vtsls",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g @vtsls/language-server",
+        "fallback": false
+      },
+      {
+        "name": "tailwindcss-language-server",
+        "command": "tailwindcss-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g @tailwindcss/language-server",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "d",
+    "name": "D",
+    "extensions": [
+      "d",
+      "di"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "D",
+    "servers": [
+      {
+        "name": "serve-d",
+        "command": "serve-d",
+        "args": [],
+        "install": "Install serve-d (https://github.com/symmetryinvestments/serve-d) and put serve-d on PATH",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "dart",
+    "name": "Dart",
+    "extensions": [
+      "dart"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "Dart",
+    "servers": [
+      {
+        "name": "dart",
+        "command": "dart",
+        "args": [
+          "language-server",
+          "--protocol=lsp"
+        ],
+        "install": "Install the Dart SDK (https://dart.dev/get-dart) or Flutter",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "diff",
+    "name": "Diff",
+    "extensions": [
+      "diff",
+      "patch",
+      "rej"
+    ],
+    "filenames": [],
+    "lineComment": "",
+    "blockComment": [],
+    "tabSize": 4,
+    "insertSpaces": false,
+    "uiMode": "diff",
+    "servers": []
+  },
+  {
+    "id": "django-html",
+    "name": "Django Template",
+    "extensions": [
+      "djhtml"
+    ],
+    "filenames": [],
+    "lineComment": "",
+    "blockComment": [
+      "{#",
+      "#}"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "Django Template",
+    "servers": [
+      {
+        "name": "vscode-html-language-server",
+        "command": "vscode-html-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g vscode-langservers-extracted",
+        "fallback": false
+      },
+      {
+        "name": "djlsp",
+        "command": "djlsp",
+        "args": [],
+        "install": "uv tool install django-template-lsp (or: pip install django-template-lsp)",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "dockerfile",
+    "name": "Dockerfile",
+    "extensions": [
+      "dockerfile",
+      "containerfile"
+    ],
+    "filenames": [
+      "Dockerfile",
+      "Containerfile",
+      "Dockerfile.*",
+      "Containerfile.*",
+      "*.Dockerfile"
+    ],
+    "lineComment": "#",
+    "blockComment": [],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "Dockerfile",
+    "servers": [
+      {
+        "name": "dockerfile-language-server",
+        "command": "docker-langserver",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g dockerfile-language-server-nodejs",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "dotenv",
+    "name": ".env",
+    "extensions": [
+      "env"
+    ],
+    "filenames": [
+      ".env",
+      ".env.*",
+      ".flaskenv"
+    ],
+    "lineComment": "#",
+    "blockComment": [],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "Properties files",
+    "servers": [
+      {
+        "name": "phoxite",
+        "command": "phoxite-lsp",
+        "args": [],
+        "install": "Install Phoxite in Settings › Languages & Frameworks › Language Servers",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "elixir",
+    "name": "Elixir",
+    "extensions": [
+      "ex",
+      "exs"
+    ],
+    "filenames": [
+      "mix.lock"
+    ],
+    "lineComment": "#",
+    "blockComment": [],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "",
+    "servers": [
+      {
+        "name": "elixir-ls",
+        "command": "elixir-ls",
+        "args": [],
+        "install": "Install ElixirLS (https://github.com/elixir-lsp/elixir-ls/releases) and put language_server.sh on PATH as elixir-ls",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "erb",
+    "name": "ERB",
+    "extensions": [
+      "erb",
+      "html.erb",
+      "rhtml",
+      "js.erb",
+      "text.erb",
+      "xml.erb",
+      "json.erb"
+    ],
+    "filenames": [],
+    "lineComment": "",
+    "blockComment": [
+      "<%#",
+      "%>"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "ERB",
+    "servers": []
+  },
+  {
+    "id": "erlang",
+    "name": "Erlang",
+    "extensions": [
+      "erl",
+      "hrl",
+      "escript",
+      "app.src"
+    ],
+    "filenames": [
+      "rebar.config",
+      "rebar.lock",
+      "sys.config"
+    ],
+    "lineComment": "%",
+    "blockComment": [],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "Erlang",
+    "servers": [
+      {
+        "name": "elp",
+        "command": "elp",
+        "args": [
+          "server"
+        ],
+        "install": "Install Erlang Language Platform (https://github.com/WhatsApp/erlang-language-platform/releases)",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "freemarker",
+    "name": "FreeMarker",
+    "extensions": [
+      "ftl",
+      "ftlh",
+      "ftlx"
+    ],
+    "filenames": [],
+    "lineComment": "",
+    "blockComment": [
+      "<#--",
+      "-->"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "FreeMarker",
+    "servers": []
+  },
+  {
+    "id": "fsharp.signature",
+    "name": "F# Signature",
+    "extensions": [
+      "fsi"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "(*",
+      "*)"
+    ],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "F#",
+    "servers": [
+      {
+        "name": "fsautocomplete",
+        "command": "fsautocomplete",
+        "args": [],
+        "install": "dotnet tool install --global fsautocomplete",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "fsharp",
+    "name": "F#",
+    "extensions": [
+      "fs",
+      "fsx"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "(*",
+      "*)"
+    ],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "F#",
+    "servers": [
+      {
+        "name": "fsautocomplete",
+        "command": "fsautocomplete",
+        "args": [],
+        "install": "dotnet tool install --global fsautocomplete",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "gdscript",
+    "name": "GDScript",
+    "extensions": [
+      "gd"
+    ],
+    "filenames": [],
+    "lineComment": "#",
+    "blockComment": [],
+    "tabSize": 4,
+    "insertSpaces": false,
+    "uiMode": "",
+    "servers": [
+      {
+        "name": "godot",
+        "command": "godot",
+        "args": [
+          "--headless",
+          "--editor",
+          "--path",
+          "${root}",
+          "--lsp-port",
+          "${port}"
+        ],
+        "install": "Open the project in the Godot editor, or install Godot 4 and set the Godot executable in Settings › Languages & Frameworks › Language Servers › godot",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "gdshader",
+    "name": "Godot Shader",
+    "extensions": [
+      "gdshader",
+      "gdshaderinc"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 4,
+    "insertSpaces": false,
+    "uiMode": "C",
+    "servers": []
+  },
+  {
+    "id": "gherkin",
+    "name": "Gherkin",
+    "extensions": [
+      "feature"
+    ],
+    "filenames": [],
+    "lineComment": "#",
+    "blockComment": [],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "Gherkin",
+    "servers": []
+  },
+  {
+    "id": "gitattributes",
+    "name": "Git Attributes",
+    "extensions": [],
+    "filenames": [
+      ".gitattributes"
+    ],
+    "lineComment": "#",
+    "blockComment": [],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "",
+    "servers": []
+  },
+  {
+    "id": "go",
+    "name": "Go",
+    "extensions": [
+      "go"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 4,
+    "insertSpaces": false,
+    "uiMode": "Go",
+    "servers": [
+      {
+        "name": "gopls",
+        "command": "gopls",
+        "args": [],
+        "install": "go install golang.org/x/tools/gopls@latest",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "godot-resource",
+    "name": "Godot Resource",
+    "extensions": [
+      "tscn",
+      "tres",
+      "godot",
+      "import"
+    ],
+    "filenames": [
+      "export_presets.cfg",
+      "override.cfg",
+      "extension_list.cfg"
+    ],
+    "lineComment": ";",
+    "blockComment": [],
+    "tabSize": 4,
+    "insertSpaces": false,
+    "uiMode": "Properties files",
+    "servers": []
+  },
+  {
+    "id": "go.mod",
+    "name": "Go Module",
+    "extensions": [],
+    "filenames": [
+      "go.mod"
+    ],
+    "lineComment": "//",
+    "blockComment": [],
+    "tabSize": 4,
+    "insertSpaces": false,
+    "uiMode": "GoMod",
+    "servers": [
+      {
+        "name": "gopls",
+        "command": "gopls",
+        "args": [],
+        "install": "go install golang.org/x/tools/gopls@latest",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "gotmpl",
+    "name": "Go Template",
+    "extensions": [
+      "gotmpl",
+      "tmpl"
+    ],
+    "filenames": [],
+    "lineComment": "",
+    "blockComment": [
+      "{{/*",
+      "*/}}"
+    ],
+    "tabSize": 4,
+    "insertSpaces": false,
+    "uiMode": "Go Template",
+    "servers": [
+      {
+        "name": "gopls",
+        "command": "gopls",
+        "args": [],
+        "install": "go install golang.org/x/tools/gopls@latest",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "go.work",
+    "name": "Go Workspace",
+    "extensions": [],
+    "filenames": [
+      "go.work"
+    ],
+    "lineComment": "//",
+    "blockComment": [],
+    "tabSize": 4,
+    "insertSpaces": false,
+    "uiMode": "GoMod",
+    "servers": [
+      {
+        "name": "gopls",
+        "command": "gopls",
+        "args": [],
+        "install": "go install golang.org/x/tools/gopls@latest",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "graphql",
+    "name": "GraphQL",
+    "extensions": [
+      "graphql",
+      "graphqls",
+      "gql"
+    ],
+    "filenames": [],
+    "lineComment": "#",
+    "blockComment": [],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "",
+    "servers": [
+      {
+        "name": "graphql-lsp",
+        "command": "graphql-lsp",
+        "args": [
+          "server",
+          "-m",
+          "stream"
+        ],
+        "install": "npm i -g graphql-language-service-cli",
+        "fallback": false
+      },
+      {
+        "name": "biome",
+        "command": "biome",
+        "args": [
+          "lsp-proxy"
+        ],
+        "install": "npm i -D @biomejs/biome",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "groovy",
+    "name": "Groovy",
+    "extensions": [
+      "groovy",
+      "gradle",
+      "gvy",
+      "gy",
+      "gsh"
+    ],
+    "filenames": [
+      "Jenkinsfile"
+    ],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "Groovy",
+    "servers": [
+      {
+        "name": "groovy-language-server",
+        "command": "groovy-language-server",
+        "args": [],
+        "install": "Build https://github.com/GroovyLanguageServer/groovy-language-server and put it on PATH as groovy-language-server",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "haskell",
+    "name": "Haskell",
+    "extensions": [
+      "hs",
+      "hs-boot",
+      "hsig"
+    ],
+    "filenames": [],
+    "lineComment": "--",
+    "blockComment": [
+      "{-",
+      "-}"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "Haskell",
+    "servers": [
+      {
+        "name": "haskell-language-server",
+        "command": "haskell-language-server-wrapper",
+        "args": [
+          "--lsp"
+        ],
+        "install": "ghcup install hls",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "hcl",
+    "name": "HCL",
+    "extensions": [
+      "hcl",
+      "nomad",
+      "pkr.hcl"
+    ],
+    "filenames": [],
+    "lineComment": "#",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "",
+    "servers": []
+  },
+  {
+    "id": "helm-template",
+    "name": "Helm Template",
+    "extensions": [],
+    "filenames": [],
+    "lineComment": "#",
+    "blockComment": [
+      "{{/*",
+      "*/}}"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "Helm Template",
+    "servers": [
+      {
+        "name": "helm-ls",
+        "command": "helm_ls",
+        "args": [
+          "serve"
+        ],
+        "install": "https://github.com/mrjosh/helm-ls/releases/tag/v0.5.4",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "hlsl",
+    "name": "HLSL",
+    "extensions": [
+      "hlsl",
+      "hlsli",
+      "cginc",
+      "compute"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "HLSL",
+    "servers": []
+  },
+  {
+    "id": "html",
+    "name": "HTML",
+    "extensions": [
+      "html",
+      "htm",
+      "xhtml",
+      "shtml",
+      "html.tmpl"
+    ],
+    "filenames": [],
+    "lineComment": "",
+    "blockComment": [
+      "<!--",
+      "-->"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "HTML",
+    "servers": [
+      {
+        "name": "angular-language-server",
+        "command": "ngserver",
+        "args": [
+          "--stdio",
+          "--includeCompletionsWithSnippetText",
+          "--includeAutomaticOptionalChainCompletions"
+        ],
+        "install": "npm i -g @angular/language-server",
+        "fallback": false
+      },
+      {
+        "name": "vscode-html-language-server",
+        "command": "vscode-html-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g vscode-langservers-extracted",
+        "fallback": false
+      },
+      {
+        "name": "eslint",
+        "command": "vscode-eslint-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g vscode-langservers-extracted",
+        "fallback": false
+      },
+      {
+        "name": "tailwindcss-language-server",
+        "command": "tailwindcss-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g @tailwindcss/language-server",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "http",
+    "name": "HTTP Request",
+    "extensions": [
+      "http",
+      "rest"
+    ],
+    "filenames": [],
+    "lineComment": "#",
+    "blockComment": [],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "HTTP",
+    "servers": []
+  },
+  {
+    "id": "ignore",
+    "name": "Ignore File",
+    "extensions": [
+      "gitignore",
+      "dockerignore"
+    ],
+    "filenames": [
+      ".gitignore",
+      ".gitignore_global",
+      ".worktreeinclude",
+      ".dockerignore",
+      ".npmignore",
+      ".prettierignore",
+      ".eslintignore",
+      ".stylelintignore",
+      ".hgignore",
+      ".ignore",
+      ".rgignore",
+      ".fdignore",
+      ".helmignore",
+      ".vscodeignore",
+      ".gcloudignore",
+      ".slugignore",
+      ".cfignore",
+      ".bzrignore",
+      ".containerignore"
+    ],
+    "lineComment": "#",
+    "blockComment": [],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "",
+    "servers": []
+  },
+  {
+    "id": "ini",
+    "name": "INI",
+    "extensions": [
+      "ini",
+      "cfg",
+      "conf",
+      "cnf",
+      "inf",
+      "reg",
+      "url",
+      "desktop",
+      "service",
+      "socket",
+      "timer"
+    ],
+    "filenames": [
+      ".editorconfig",
+      ".gitconfig",
+      ".gitmodules",
+      ".npmrc",
+      ".yarnrc",
+      ".pypirc",
+      ".flake8",
+      ".pylintrc",
+      "pylintrc",
+      "setup.cfg",
+      "tox.ini",
+      "pytest.ini",
+      "mypy.ini",
+      ".coveragerc",
+      "php.ini",
+      ".hgrc",
+      "hgrc",
+      "credentials"
+    ],
+    "lineComment": ";",
+    "blockComment": [],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "Properties files",
+    "servers": []
+  },
+  {
+    "id": "java",
+    "name": "Java",
+    "extensions": [
+      "java"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "Java",
+    "servers": [
+      {
+        "name": "java-analyzer",
+        "command": "java-analyzer",
+        "args": [],
+        "install": "Install java-analyzer in Settings › Languages & Frameworks › Language Servers (https://github.com/l0ng-ai/java-analyzer)",
+        "fallback": false
+      },
+      {
+        "name": "jdtls",
+        "command": "jdtls",
+        "args": [],
+        "install": "Install Eclipse JDT Language Server (brew install jdtls, or https://github.com/eclipse-jdtls/eclipse.jdt.ls); runs on a JDK new enough for the installed release, chosen or downloaded automatically",
+        "fallback": true
+      },
+      {
+        "name": "kmp-lsp",
+        "command": "kmp-lsp",
+        "args": [],
+        "install": "Install kmp-lsp in Settings › Languages & Frameworks › Language Servers (https://github.com/Hessesian/kmp-lsp)",
+        "fallback": true
+      }
+    ]
+  },
+  {
+    "id": "javascript",
+    "name": "JavaScript",
+    "extensions": [
+      "js",
+      "mjs",
+      "cjs"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "JavaScript",
+    "servers": [
+      {
+        "name": "vtsls",
+        "command": "vtsls",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g @vtsls/language-server",
+        "fallback": false
+      },
+      {
+        "name": "typescript-language-server",
+        "command": "typescript-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g typescript@6 typescript-language-server",
+        "fallback": true
+      },
+      {
+        "name": "oxlint",
+        "command": "oxlint",
+        "args": [
+          "--lsp"
+        ],
+        "install": "npm i -D oxlint",
+        "fallback": false
+      },
+      {
+        "name": "eslint",
+        "command": "vscode-eslint-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g vscode-langservers-extracted",
+        "fallback": false
+      },
+      {
+        "name": "biome",
+        "command": "biome",
+        "args": [
+          "lsp-proxy"
+        ],
+        "install": "npm i -D @biomejs/biome",
+        "fallback": false
+      },
+      {
+        "name": "tailwindcss-language-server",
+        "command": "tailwindcss-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g @tailwindcss/language-server",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "javascriptreact",
+    "name": "JavaScript JSX",
+    "extensions": [
+      "jsx"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "JSX",
+    "servers": [
+      {
+        "name": "vtsls",
+        "command": "vtsls",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g @vtsls/language-server",
+        "fallback": false
+      },
+      {
+        "name": "typescript-language-server",
+        "command": "typescript-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g typescript@6 typescript-language-server",
+        "fallback": true
+      },
+      {
+        "name": "oxlint",
+        "command": "oxlint",
+        "args": [
+          "--lsp"
+        ],
+        "install": "npm i -D oxlint",
+        "fallback": false
+      },
+      {
+        "name": "eslint",
+        "command": "vscode-eslint-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g vscode-langservers-extracted",
+        "fallback": false
+      },
+      {
+        "name": "biome",
+        "command": "biome",
+        "args": [
+          "lsp-proxy"
+        ],
+        "install": "npm i -D @biomejs/biome",
+        "fallback": false
+      },
+      {
+        "name": "tailwindcss-language-server",
+        "command": "tailwindcss-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g @tailwindcss/language-server",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "jinja-html",
+    "name": "Jinja2 HTML",
+    "extensions": [
+      "html.jinja",
+      "htm.jinja",
+      "html.jinja2",
+      "htm.jinja2",
+      "html.j2",
+      "htm.j2"
+    ],
+    "filenames": [],
+    "lineComment": "",
+    "blockComment": [
+      "{#",
+      "#}"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "Jinja HTML",
+    "servers": [
+      {
+        "name": "vscode-html-language-server",
+        "command": "vscode-html-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g vscode-langservers-extracted",
+        "fallback": false
+      },
+      {
+        "name": "tailwindcss-language-server",
+        "command": "tailwindcss-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g @tailwindcss/language-server",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "jinja",
+    "name": "Jinja2 Template",
+    "extensions": [
+      "jinja",
+      "jinja2",
+      "j2"
+    ],
+    "filenames": [],
+    "lineComment": "",
+    "blockComment": [
+      "{#",
+      "#}"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "Jinja",
+    "servers": []
+  },
+  {
+    "id": "json",
+    "name": "JSON",
+    "extensions": [
+      "json",
+      "geojson",
+      "topojson",
+      "webmanifest",
+      "har",
+      "avsc",
+      "jsonl",
+      "ndjson",
+      "json.map",
+      "uproject",
+      "uplugin",
+      "xcstrings"
+    ],
+    "filenames": [
+      ".prettierrc",
+      ".watchmanconfig",
+      "composer.lock",
+      ".arcconfig"
+    ],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "JSON",
+    "servers": [
+      {
+        "name": "vscode-json-language-server",
+        "command": "vscode-json-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g vscode-langservers-extracted",
+        "fallback": false
+      },
+      {
+        "name": "biome",
+        "command": "biome",
+        "args": [
+          "lsp-proxy"
+        ],
+        "install": "npm i -D @biomejs/biome",
+        "fallback": false
+      },
+      {
+        "name": "phoxite",
+        "command": "phoxite-lsp",
+        "args": [],
+        "install": "Install Phoxite in Settings › Languages & Frameworks › Language Servers",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "jsonc",
+    "name": "JSON with Comments",
+    "extensions": [
+      "jsonc",
+      "code-workspace",
+      "code-snippets",
+      "asmdef",
+      "asmref"
+    ],
+    "filenames": [
+      "tsconfig.json",
+      "jsconfig.json",
+      "tsconfig.*.json",
+      "jsconfig.*.json",
+      ".eslintrc",
+      ".eslintrc.json",
+      ".jshintrc",
+      ".babelrc",
+      ".swcrc",
+      "devcontainer.json",
+      ".devcontainer.json",
+      "launch.json",
+      "tasks.json",
+      "settings.json",
+      "extensions.json",
+      "keybindings.json",
+      "tslint.json",
+      "api-extractor.json",
+      "typedoc.json",
+      "deno.json",
+      "biome.json",
+      "turbo.json",
+      "language-configuration.json"
+    ],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "JSON",
+    "servers": [
+      {
+        "name": "vscode-json-language-server",
+        "command": "vscode-json-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g vscode-langservers-extracted",
+        "fallback": false
+      },
+      {
+        "name": "biome",
+        "command": "biome",
+        "args": [
+          "lsp-proxy"
+        ],
+        "install": "npm i -D @biomejs/biome",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "jsp",
+    "name": "JSP",
+    "extensions": [
+      "jsp",
+      "jspx",
+      "jspf",
+      "jsph",
+      "tag",
+      "tagf",
+      "tagx"
+    ],
+    "filenames": [],
+    "lineComment": "",
+    "blockComment": [
+      "<%--",
+      "--%>"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "JSP",
+    "servers": [
+      {
+        "name": "openidea-jsp-lsp",
+        "command": "openidea-jsp-lsp",
+        "args": [
+          "--stdio"
+        ],
+        "install": "Install Node.js 20+ and unpack openidea-jsp-lsp (https://github.com/Johnny5826/openidea-jsp-lsp/releases). In Language Servers, set Path to the Node.js executable and Arguments to /path/to/server.js --stdio.",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "julia",
+    "name": "Julia",
+    "extensions": [
+      "jl"
+    ],
+    "filenames": [],
+    "lineComment": "#",
+    "blockComment": [
+      "#=",
+      "=#"
+    ],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "Julia",
+    "servers": [
+      {
+        "name": "julia-languageserver",
+        "command": "julia",
+        "args": [
+          "--startup-file=no",
+          "--history-file=no",
+          "--quiet",
+          "-e",
+          "using LanguageServer; runserver()"
+        ],
+        "install": "In Julia: ] add LanguageServer",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "kotlin",
+    "name": "Kotlin",
+    "extensions": [
+      "kt",
+      "kts"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "Kotlin",
+    "servers": [
+      {
+        "name": "kotlin-lsp",
+        "command": "kotlin-lsp",
+        "args": [
+          "--stdio"
+        ],
+        "install": "Install JetBrains Kotlin LSP in Settings › Languages & Frameworks › Language Servers (https://github.com/Kotlin/kotlin-lsp), or with Homebrew: brew install JetBrains/utils/kotlin-lsp",
+        "fallback": false
+      },
+      {
+        "name": "kotlin-language-server",
+        "command": "kotlin-language-server",
+        "args": [],
+        "install": "brew install kotlin-language-server (https://github.com/fwcd/kotlin-language-server)",
+        "fallback": true
+      },
+      {
+        "name": "kmp-lsp",
+        "command": "kmp-lsp",
+        "args": [],
+        "install": "Install kmp-lsp in Settings › Languages & Frameworks › Language Servers (https://github.com/Hessesian/kmp-lsp)",
+        "fallback": true
+      }
+    ]
+  },
+  {
+    "id": "latex",
+    "name": "LaTeX",
+    "extensions": [
+      "tex",
+      "ltx",
+      "sty",
+      "cls",
+      "dtx",
+      "ins",
+      "bbx",
+      "cbx"
+    ],
+    "filenames": [],
+    "lineComment": "%",
+    "blockComment": [],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "LaTeX",
+    "servers": [
+      {
+        "name": "texlab",
+        "command": "texlab",
+        "args": [],
+        "install": "cargo install --locked texlab (or brew install texlab)",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "less",
+    "name": "Less",
+    "extensions": [
+      "less"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "LESS",
+    "servers": [
+      {
+        "name": "vscode-css-language-server",
+        "command": "vscode-css-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g vscode-langservers-extracted",
+        "fallback": false
+      },
+      {
+        "name": "stylelint",
+        "command": "stylelint-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g @stylelint/language-server",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "log",
+    "name": "Log",
+    "extensions": [
+      "log"
+    ],
+    "filenames": [],
+    "lineComment": "",
+    "blockComment": [],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "Log",
+    "servers": []
+  },
+  {
+    "id": "lua",
+    "name": "Lua",
+    "extensions": [
+      "lua",
+      "luau",
+      "rockspec"
+    ],
+    "filenames": [
+      ".luacheckrc"
+    ],
+    "lineComment": "--",
+    "blockComment": [
+      "--[[",
+      "]]"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "Lua",
+    "servers": [
+      {
+        "name": "lua-language-server",
+        "command": "lua-language-server",
+        "args": [],
+        "install": "brew install lua-language-server (https://luals.github.io/#install)",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "makefile",
+    "name": "Makefile",
+    "extensions": [
+      "mk",
+      "mak",
+      "make"
+    ],
+    "filenames": [
+      "Makefile",
+      "makefile",
+      "GNUmakefile",
+      "BSDmakefile",
+      "Makefile.am",
+      "Makefile.in",
+      "Kbuild"
+    ],
+    "lineComment": "#",
+    "blockComment": [],
+    "tabSize": 4,
+    "insertSpaces": false,
+    "uiMode": "",
+    "servers": []
+  },
+  {
+    "id": "markdown",
+    "name": "Markdown",
+    "extensions": [
+      "md",
+      "markdown",
+      "mdown",
+      "mkd",
+      "mkdn",
+      "mdwn",
+      "ronn",
+      "workbook"
+    ],
+    "filenames": [],
+    "lineComment": "",
+    "blockComment": [
+      "<!--",
+      "-->"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "Markdown",
+    "servers": [
+      {
+        "name": "marksman",
+        "command": "marksman",
+        "args": [
+          "server"
+        ],
+        "install": "brew install marksman (https://github.com/artempyanykh/marksman/releases)",
+        "fallback": false
+      },
+      {
+        "name": "markdown-oxide",
+        "command": "markdown-oxide",
+        "args": [],
+        "install": "brew install markdown-oxide (or: cargo install --locked --git https://github.com/Feel-ix-343/markdown-oxide.git markdown-oxide, https://github.com/Feel-ix-343/markdown-oxide)",
+        "fallback": true
+      }
+    ]
+  },
+  {
+    "id": "mdx",
+    "name": "MDX",
+    "extensions": [
+      "mdx"
+    ],
+    "filenames": [],
+    "lineComment": "",
+    "blockComment": [
+      "{/*",
+      "*/}"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "Markdown",
+    "servers": [
+      {
+        "name": "mdx-language-server",
+        "command": "mdx-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g @mdx-js/language-server typescript@6",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "nix",
+    "name": "Nix",
+    "extensions": [
+      "nix"
+    ],
+    "filenames": [],
+    "lineComment": "#",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "",
+    "servers": [
+      {
+        "name": "nil",
+        "command": "nil",
+        "args": [],
+        "install": "nix profile install github:oxalica/nil",
+        "fallback": false
+      },
+      {
+        "name": "nixd",
+        "command": "nixd",
+        "args": [],
+        "install": "nix profile install nixpkgs#nixd",
+        "fallback": true
+      }
+    ]
+  },
+  {
+    "id": "objective-c",
+    "name": "Objective-C",
+    "extensions": [
+      "m"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "Objective-C",
+    "servers": [
+      {
+        "name": "sourcekit-lsp",
+        "command": "sourcekit-lsp",
+        "args": [],
+        "install": "Ships with the Swift toolchain / Xcode (xcrun sourcekit-lsp); https://www.swift.org/install",
+        "fallback": false
+      },
+      {
+        "name": "clangd",
+        "command": "clangd",
+        "args": [
+          "--background-index"
+        ],
+        "install": "Install clangd (LLVM): brew install llvm",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "objective-cpp",
+    "name": "Objective-C++",
+    "extensions": [
+      "mm"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "Objective-C++",
+    "servers": [
+      {
+        "name": "sourcekit-lsp",
+        "command": "sourcekit-lsp",
+        "args": [],
+        "install": "Ships with the Swift toolchain / Xcode (xcrun sourcekit-lsp); https://www.swift.org/install",
+        "fallback": false
+      },
+      {
+        "name": "clangd",
+        "command": "clangd",
+        "args": [
+          "--background-index"
+        ],
+        "install": "Install clangd (LLVM): brew install llvm",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "ocaml.interface",
+    "name": "OCaml Interface",
+    "extensions": [
+      "mli"
+    ],
+    "filenames": [],
+    "lineComment": "",
+    "blockComment": [
+      "(*",
+      "*)"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "OCaml",
+    "servers": [
+      {
+        "name": "ocamllsp",
+        "command": "ocamllsp",
+        "args": [],
+        "install": "opam install ocaml-lsp-server",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "ocaml",
+    "name": "OCaml",
+    "extensions": [
+      "ml",
+      "mll",
+      "mly"
+    ],
+    "filenames": [],
+    "lineComment": "",
+    "blockComment": [
+      "(*",
+      "*)"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "OCaml",
+    "servers": [
+      {
+        "name": "ocamllsp",
+        "command": "ocamllsp",
+        "args": [],
+        "install": "opam install ocaml-lsp-server",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "odin",
+    "name": "Odin",
+    "extensions": [
+      "odin"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 4,
+    "insertSpaces": false,
+    "uiMode": "",
+    "servers": [
+      {
+        "name": "ols",
+        "command": "ols",
+        "args": [],
+        "install": "Install OLS (https://github.com/DanielGavin/ols/releases)",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "perl",
+    "name": "Perl",
+    "extensions": [
+      "pl",
+      "pm",
+      "pod",
+      "psgi",
+      "cgi"
+    ],
+    "filenames": [
+      "cpanfile",
+      "Makefile.PL",
+      "Build.PL"
+    ],
+    "lineComment": "#",
+    "blockComment": [],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "Perl",
+    "servers": [
+      {
+        "name": "perlnavigator",
+        "command": "perlnavigator",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g perlnavigator-server",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "php",
+    "name": "PHP",
+    "extensions": [
+      "php",
+      "phtml",
+      "php3",
+      "php4",
+      "php5",
+      "phps",
+      "phpt"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "PHP",
+    "servers": [
+      {
+        "name": "intelephense",
+        "command": "intelephense",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g intelephense",
+        "fallback": false
+      },
+      {
+        "name": "phpantom",
+        "command": "phpantom_lsp",
+        "args": [],
+        "install": "Install PHPantom in Settings › Languages & Frameworks › Language Servers",
+        "fallback": true
+      },
+      {
+        "name": "phpactor",
+        "command": "phpactor",
+        "args": [
+          "language-server"
+        ],
+        "install": "Install Phpactor in Settings › Languages & Frameworks › Language Servers (it runs on PHP)",
+        "fallback": true
+      },
+      {
+        "name": "phoxite",
+        "command": "phoxite-lsp",
+        "args": [],
+        "install": "Install Phoxite in Settings › Languages & Frameworks › Language Servers",
+        "fallback": true
+      },
+      {
+        "name": "devsense-php-ls",
+        "command": "devsense-php-ls",
+        "args": [],
+        "install": "npm i -g devsense-php-ls",
+        "fallback": true
+      },
+      {
+        "name": "laravel-lsp",
+        "command": "laravel-lsp",
+        "args": [],
+        "install": "composer global require laravel/lsp",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "plaintext",
+    "name": "Plain Text",
+    "extensions": [
+      "txt",
+      "text"
+    ],
+    "filenames": [
+      "LICENSE",
+      "LICENCE",
+      "COPYING",
+      "AUTHORS",
+      "NOTICE",
+      "CODEOWNERS",
+      "README",
+      "CHANGELOG",
+      "CONTRIBUTORS",
+      "requirements.txt"
+    ],
+    "lineComment": "",
+    "blockComment": [],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "",
+    "servers": []
+  },
+  {
+    "id": "powershell",
+    "name": "PowerShell",
+    "extensions": [
+      "ps1",
+      "psm1",
+      "psd1",
+      "pssc",
+      "psrc"
+    ],
+    "filenames": [],
+    "lineComment": "#",
+    "blockComment": [
+      "<#",
+      "#>"
+    ],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "PowerShell",
+    "servers": [
+      {
+        "name": "powershell-editor-services",
+        "command": "pwsh",
+        "args": [],
+        "install": "Install PowerShell 7 (pwsh), unzip PowerShellEditorServices.zip from https://github.com/PowerShell/PowerShellEditorServices/releases and set PSES_BUNDLE_PATH to that folder",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "prisma",
+    "name": "Prisma",
+    "extensions": [
+      "prisma"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "",
+    "servers": [
+      {
+        "name": "prisma-language-server",
+        "command": "prisma-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g @prisma/language-server",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "properties",
+    "name": "Properties",
+    "extensions": [
+      "properties",
+      "prefs"
+    ],
+    "filenames": [
+      "gradle.properties",
+      "local.properties"
+    ],
+    "lineComment": "#",
+    "blockComment": [],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "Properties files",
+    "servers": []
+  },
+  {
+    "id": "proto",
+    "name": "Protocol Buffers",
+    "extensions": [
+      "proto"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "ProtoBuf",
+    "servers": [
+      {
+        "name": "buf",
+        "command": "buf",
+        "args": [
+          "lsp",
+          "serve"
+        ],
+        "install": "brew install bufbuild/buf/buf (https://buf.build/docs/installation)",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "python",
+    "name": "Python",
+    "extensions": [
+      "py",
+      "pyi",
+      "pyw"
+    ],
+    "filenames": [
+      "SConstruct",
+      "SConscript"
+    ],
+    "lineComment": "#",
+    "blockComment": [],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "Python",
+    "servers": [
+      {
+        "name": "basedpyright",
+        "command": "basedpyright-langserver",
+        "args": [
+          "--stdio"
+        ],
+        "install": "pip install basedpyright (or: uv tool install basedpyright)",
+        "fallback": false
+      },
+      {
+        "name": "pyright",
+        "command": "pyright-langserver",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g pyright (or: pip install pyright)",
+        "fallback": true
+      },
+      {
+        "name": "ty",
+        "command": "ty",
+        "args": [
+          "server"
+        ],
+        "install": "uv tool install ty (or: pip install ty)",
+        "fallback": true
+      },
+      {
+        "name": "pyrefly",
+        "command": "pyrefly",
+        "args": [
+          "lsp"
+        ],
+        "install": "uv tool install pyrefly (or: pip install pyrefly)",
+        "fallback": true
+      },
+      {
+        "name": "ruff",
+        "command": "ruff",
+        "args": [
+          "server"
+        ],
+        "install": "pip install ruff (or: uv tool install ruff)",
+        "fallback": false
+      },
+      {
+        "name": "pylsp",
+        "command": "pylsp",
+        "args": [],
+        "install": "pip install pylsp-rope (or: uv tool install python-lsp-server --with pylsp-rope)",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "r",
+    "name": "R",
+    "extensions": [
+      "r",
+      "rprofile"
+    ],
+    "filenames": [
+      ".Rprofile"
+    ],
+    "lineComment": "#",
+    "blockComment": [],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "R",
+    "servers": [
+      {
+        "name": "r-languageserver",
+        "command": "R",
+        "args": [
+          "--no-echo",
+          "-e",
+          "languageserver::run()"
+        ],
+        "install": "In R: install.packages(\\\"languageserver\\\")",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "razor",
+    "name": "Razor",
+    "extensions": [
+      "cshtml",
+      "razor"
+    ],
+    "filenames": [],
+    "lineComment": "",
+    "blockComment": [
+      "@*",
+      "*@"
+    ],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "Razor",
+    "servers": [
+      {
+        "name": "roslyn-language-server",
+        "command": "roslyn-language-server",
+        "args": [
+          "--stdio",
+          "--autoLoadProjects",
+          "--telemetryLevel",
+          "off"
+        ],
+        "install": "Install Roslyn (C#) in Settings › Languages & Frameworks › Language Servers (needs the .NET 10 SDK)",
+        "fallback": false
+      },
+      {
+        "name": "tailwindcss-language-server",
+        "command": "tailwindcss-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g @tailwindcss/language-server",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "restructuredtext",
+    "name": "reStructuredText",
+    "extensions": [
+      "rst"
+    ],
+    "filenames": [],
+    "lineComment": "..",
+    "blockComment": [],
+    "tabSize": 3,
+    "insertSpaces": true,
+    "uiMode": "reStructuredText",
+    "servers": []
+  },
+  {
+    "id": "ruby",
+    "name": "Ruby",
+    "extensions": [
+      "rb",
+      "rake",
+      "gemspec",
+      "ru",
+      "rbi",
+      "jbuilder",
+      "podspec"
+    ],
+    "filenames": [
+      "Gemfile",
+      "Rakefile",
+      "Podfile",
+      "Vagrantfile",
+      "Brewfile",
+      "Guardfile",
+      "Fastfile",
+      "Appfile",
+      "Capfile",
+      "Dangerfile",
+      "Steepfile",
+      ".irbrc",
+      ".pryrc"
+    ],
+    "lineComment": "#",
+    "blockComment": [
+      "=begin",
+      "=end"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "Ruby",
+    "servers": [
+      {
+        "name": "ruby-lsp",
+        "command": "ruby-lsp",
+        "args": [],
+        "install": "gem install ruby-lsp",
+        "fallback": false
+      },
+      {
+        "name": "solargraph",
+        "command": "solargraph",
+        "args": [
+          "stdio"
+        ],
+        "install": "gem install solargraph",
+        "fallback": true
+      }
+    ]
+  },
+  {
+    "id": "rust",
+    "name": "Rust",
+    "extensions": [
+      "rs"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "Rust",
+    "servers": [
+      {
+        "name": "rust-analyzer",
+        "command": "rust-analyzer",
+        "args": [],
+        "install": "rustup component add rust-analyzer",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "sass",
+    "name": "Sass",
+    "extensions": [
+      "sass"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "Sass",
+    "servers": [
+      {
+        "name": "some-sass-language-server",
+        "command": "some-sass-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g some-sass-language-server",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "scala",
+    "name": "Scala",
+    "extensions": [
+      "scala",
+      "sc",
+      "sbt",
+      "mill"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "Scala",
+    "servers": [
+      {
+        "name": "metals",
+        "command": "metals",
+        "args": [],
+        "install": "cs install metals (Coursier: https://get-coursier.io)",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "scss",
+    "name": "SCSS",
+    "extensions": [
+      "scss"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "SCSS",
+    "servers": [
+      {
+        "name": "vscode-css-language-server",
+        "command": "vscode-css-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g vscode-langservers-extracted",
+        "fallback": false
+      },
+      {
+        "name": "stylelint",
+        "command": "stylelint-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g @stylelint/language-server",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "shaderlab",
+    "name": "ShaderLab",
+    "extensions": [
+      "shader"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "ShaderLab",
+    "servers": []
+  },
+  {
+    "id": "shellscript",
+    "name": "Shell Script",
+    "extensions": [
+      "sh",
+      "bash",
+      "zsh",
+      "ksh",
+      "ash",
+      "dash",
+      "bats",
+      "command"
+    ],
+    "filenames": [
+      ".bashrc",
+      ".bash_profile",
+      ".bash_login",
+      ".bash_logout",
+      ".bash_aliases",
+      ".profile",
+      ".zshrc",
+      ".zshenv",
+      ".zprofile",
+      ".zlogin",
+      ".zlogout",
+      ".kshrc",
+      "PKGBUILD",
+      "APKBUILD",
+      ".envrc"
+    ],
+    "lineComment": "#",
+    "blockComment": [],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "Shell",
+    "servers": [
+      {
+        "name": "bash-language-server",
+        "command": "bash-language-server",
+        "args": [
+          "start"
+        ],
+        "install": "npm i -g bash-language-server (optionally install shellcheck and shfmt)",
+        "fallback": false
+      },
+      {
+        "name": "shuck",
+        "command": "shuck",
+        "args": [
+          "server"
+        ],
+        "install": "https://github.com/ewhauser/shuck/releases",
+        "fallback": true
+      }
+    ]
+  },
+  {
+    "id": "slint",
+    "name": "Slint",
+    "extensions": [
+      "slint"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "C",
+    "servers": [
+      {
+        "name": "slint-lsp",
+        "command": "slint-lsp",
+        "args": [],
+        "install": "cargo install slint-lsp (https://github.com/slint-ui/slint/releases)",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "sql",
+    "name": "SQL",
+    "extensions": [
+      "sql",
+      "ddl",
+      "dml",
+      "psql",
+      "pgsql",
+      "mysql"
+    ],
+    "filenames": [],
+    "lineComment": "--",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "SQL",
+    "servers": [
+      {
+        "name": "sqls",
+        "command": "sqls",
+        "args": [],
+        "install": "go install github.com/sqls-server/sqls@latest",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "strings",
+    "name": "Strings",
+    "extensions": [
+      "strings"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "C",
+    "servers": []
+  },
+  {
+    "id": "svelte",
+    "name": "Svelte",
+    "extensions": [
+      "svelte"
+    ],
+    "filenames": [],
+    "lineComment": "",
+    "blockComment": [
+      "<!--",
+      "-->"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "Svelte",
+    "servers": [
+      {
+        "name": "svelte-language-server",
+        "command": "svelteserver",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g svelte-language-server",
+        "fallback": false
+      },
+      {
+        "name": "oxlint",
+        "command": "oxlint",
+        "args": [
+          "--lsp"
+        ],
+        "install": "npm i -D oxlint",
+        "fallback": false
+      },
+      {
+        "name": "eslint",
+        "command": "vscode-eslint-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g vscode-langservers-extracted",
+        "fallback": false
+      },
+      {
+        "name": "tailwindcss-language-server",
+        "command": "tailwindcss-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g @tailwindcss/language-server",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "swift",
+    "name": "Swift",
+    "extensions": [
+      "swift",
+      "swiftinterface"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "Swift",
+    "servers": [
+      {
+        "name": "sourcekit-lsp",
+        "command": "sourcekit-lsp",
+        "args": [],
+        "install": "Ships with the Swift toolchain / Xcode (xcrun sourcekit-lsp); https://www.swift.org/install",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "t4",
+    "name": "T4 Template",
+    "extensions": [
+      "tt",
+      "ttinclude"
+    ],
+    "filenames": [],
+    "lineComment": "",
+    "blockComment": [],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "T4",
+    "servers": []
+  },
+  {
+    "id": "terraform-vars",
+    "name": "Terraform Variables",
+    "extensions": [
+      "tfvars"
+    ],
+    "filenames": [],
+    "lineComment": "#",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "",
+    "servers": [
+      {
+        "name": "terraform-ls",
+        "command": "terraform-ls",
+        "args": [
+          "serve"
+        ],
+        "install": "brew install hashicorp/tap/terraform-ls",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "terraform",
+    "name": "Terraform",
+    "extensions": [
+      "tf",
+      "tofu",
+      "tftest.hcl"
+    ],
+    "filenames": [
+      ".terraformrc",
+      "terraform.rc"
+    ],
+    "lineComment": "#",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "",
+    "servers": [
+      {
+        "name": "terraform-ls",
+        "command": "terraform-ls",
+        "args": [
+          "serve"
+        ],
+        "install": "brew install hashicorp/tap/terraform-ls (https://github.com/hashicorp/terraform-ls)",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "textproto",
+    "name": "Protocol Buffers Text Format",
+    "extensions": [
+      "txtpb",
+      "textproto",
+      "pbtxt",
+      "textpb"
+    ],
+    "filenames": [],
+    "lineComment": "#",
+    "blockComment": [],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "Protobuf Text Format",
+    "servers": []
+  },
+  {
+    "id": "toml",
+    "name": "TOML",
+    "extensions": [
+      "toml"
+    ],
+    "filenames": [
+      "Cargo.lock",
+      "Pipfile",
+      "poetry.lock",
+      "uv.lock",
+      "pdm.lock",
+      "Gopkg.lock"
+    ],
+    "lineComment": "#",
+    "blockComment": [],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "TOML",
+    "servers": [
+      {
+        "name": "taplo",
+        "command": "taplo",
+        "args": [
+          "lsp",
+          "stdio"
+        ],
+        "install": "cargo install taplo-cli --locked --features lsp (or npm i -g @taplo/cli)",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "twig",
+    "name": "Twig",
+    "extensions": [
+      "twig"
+    ],
+    "filenames": [],
+    "lineComment": "",
+    "blockComment": [
+      "{#",
+      "#}"
+    ],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "Twig",
+    "servers": [
+      {
+        "name": "phoxite",
+        "command": "phoxite-lsp",
+        "args": [],
+        "install": "Install Phoxite in Settings › Languages & Frameworks › Language Servers",
+        "fallback": false
+      },
+      {
+        "name": "phpantom",
+        "command": "phpantom_lsp",
+        "args": [],
+        "install": "Install PHPantom in Settings › Languages & Frameworks › Language Servers",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "typescript",
+    "name": "TypeScript",
+    "extensions": [
+      "ts",
+      "mts",
+      "cts"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "TypeScript",
+    "servers": [
+      {
+        "name": "vtsls",
+        "command": "vtsls",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g @vtsls/language-server",
+        "fallback": false
+      },
+      {
+        "name": "typescript-language-server",
+        "command": "typescript-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g typescript@6 typescript-language-server",
+        "fallback": true
+      },
+      {
+        "name": "angular-language-server",
+        "command": "ngserver",
+        "args": [
+          "--stdio",
+          "--includeCompletionsWithSnippetText",
+          "--includeAutomaticOptionalChainCompletions"
+        ],
+        "install": "npm i -g @angular/language-server",
+        "fallback": false
+      },
+      {
+        "name": "oxlint",
+        "command": "oxlint",
+        "args": [
+          "--lsp"
+        ],
+        "install": "npm i -D oxlint",
+        "fallback": false
+      },
+      {
+        "name": "eslint",
+        "command": "vscode-eslint-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g vscode-langservers-extracted",
+        "fallback": false
+      },
+      {
+        "name": "biome",
+        "command": "biome",
+        "args": [
+          "lsp-proxy"
+        ],
+        "install": "npm i -D @biomejs/biome",
+        "fallback": false
+      },
+      {
+        "name": "tailwindcss-language-server",
+        "command": "tailwindcss-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g @tailwindcss/language-server",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "typescriptreact",
+    "name": "TypeScript JSX",
+    "extensions": [
+      "tsx"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "TSX",
+    "servers": [
+      {
+        "name": "vtsls",
+        "command": "vtsls",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g @vtsls/language-server",
+        "fallback": false
+      },
+      {
+        "name": "typescript-language-server",
+        "command": "typescript-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g typescript@6 typescript-language-server",
+        "fallback": true
+      },
+      {
+        "name": "oxlint",
+        "command": "oxlint",
+        "args": [
+          "--lsp"
+        ],
+        "install": "npm i -D oxlint",
+        "fallback": false
+      },
+      {
+        "name": "eslint",
+        "command": "vscode-eslint-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g vscode-langservers-extracted",
+        "fallback": false
+      },
+      {
+        "name": "biome",
+        "command": "biome",
+        "args": [
+          "lsp-proxy"
+        ],
+        "install": "npm i -D @biomejs/biome",
+        "fallback": false
+      },
+      {
+        "name": "tailwindcss-language-server",
+        "command": "tailwindcss-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g @tailwindcss/language-server",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "typst",
+    "name": "Typst",
+    "extensions": [
+      "typ"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "Typst",
+    "servers": [
+      {
+        "name": "tinymist",
+        "command": "tinymist",
+        "args": [
+          "lsp"
+        ],
+        "install": "cargo install --locked --git https://github.com/Myriad-Dreamin/tinymist tinymist-cli (or brew install tinymist)",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "unity-yaml",
+    "name": "Unity YAML",
+    "extensions": [
+      "asset",
+      "scene",
+      "unity",
+      "prefab",
+      "mat",
+      "anim",
+      "controller",
+      "overridecontroller",
+      "lighting",
+      "shadervariants"
+    ],
+    "filenames": [],
+    "lineComment": "#",
+    "blockComment": [],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "YAML",
+    "servers": []
+  },
+  {
+    "id": "uss",
+    "name": "USS",
+    "extensions": [
+      "uss"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "CSS",
+    "servers": []
+  },
+  {
+    "id": "uxml",
+    "name": "UXML",
+    "extensions": [
+      "uxml"
+    ],
+    "filenames": [],
+    "lineComment": "",
+    "blockComment": [
+      "<!--",
+      "-->"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "XML",
+    "servers": []
+  },
+  {
+    "id": "vue",
+    "name": "Vue",
+    "extensions": [
+      "vue"
+    ],
+    "filenames": [],
+    "lineComment": "",
+    "blockComment": [
+      "<!--",
+      "-->"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "Vue",
+    "servers": [
+      {
+        "name": "vue-language-server",
+        "command": "vue-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g @vue/language-server typescript@6",
+        "fallback": false
+      },
+      {
+        "name": "vtsls",
+        "command": "vtsls",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g @vtsls/language-server",
+        "fallback": false
+      },
+      {
+        "name": "oxlint",
+        "command": "oxlint",
+        "args": [
+          "--lsp"
+        ],
+        "install": "npm i -D oxlint",
+        "fallback": false
+      },
+      {
+        "name": "eslint",
+        "command": "vscode-eslint-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g vscode-langservers-extracted",
+        "fallback": false
+      },
+      {
+        "name": "tailwindcss-language-server",
+        "command": "tailwindcss-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g @tailwindcss/language-server",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "wgsl",
+    "name": "WGSL",
+    "extensions": [
+      "wgsl",
+      "wesl"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [
+      "/*",
+      "*/"
+    ],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "C",
+    "servers": [
+      {
+        "name": "wgsl-analyzer",
+        "command": "wgsl-analyzer",
+        "args": [],
+        "install": "brew install wgsl-analyzer (or: cargo xtask install --server after cloning https://github.com/wgsl-analyzer/wgsl-analyzer)",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "xcconfig",
+    "name": "Xcode Config",
+    "extensions": [
+      "xcconfig"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "C",
+    "servers": []
+  },
+  {
+    "id": "xml",
+    "name": "XML",
+    "extensions": [
+      "xml",
+      "xsd",
+      "xsl",
+      "xslt",
+      "svg",
+      "plist",
+      "entitlements",
+      "xcprivacy",
+      "csproj",
+      "fsproj",
+      "vbproj",
+      "esproj",
+      "sqlproj",
+      "vcxproj",
+      "dcproj",
+      "shproj",
+      "proj",
+      "slnx",
+      "props",
+      "targets",
+      "nuspec",
+      "xaml",
+      "resx",
+      "wsdl",
+      "fxml",
+      "iml",
+      "jnlp",
+      "rss",
+      "atom",
+      "xliff",
+      "xlf",
+      "storyboard",
+      "xib",
+      "tld",
+      "pom"
+    ],
+    "filenames": [
+      "NuGet.Config",
+      "Directory.Build.targets",
+      "web.config",
+      "app.config"
+    ],
+    "lineComment": "",
+    "blockComment": [
+      "<!--",
+      "-->"
+    ],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "XML",
+    "servers": [
+      {
+        "name": "lemminx",
+        "command": "lemminx",
+        "args": [],
+        "install": "Install Eclipse LemMinX (https://github.com/redhat-developer/vscode-xml/releases) and put the lemminx binary on PATH",
+        "fallback": false
+      },
+      {
+        "name": "phpantom",
+        "command": "phpantom_lsp",
+        "args": [],
+        "install": "Install PHPantom in Settings › Languages & Frameworks › Language Servers",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "yaml",
+    "name": "YAML",
+    "extensions": [
+      "yaml",
+      "yml"
+    ],
+    "filenames": [
+      ".clang-format",
+      ".clang-tidy",
+      ".clangd",
+      ".gemrc",
+      "pnpm-lock.yaml",
+      "CITATION.cff"
+    ],
+    "lineComment": "#",
+    "blockComment": [],
+    "tabSize": 2,
+    "insertSpaces": true,
+    "uiMode": "YAML",
+    "servers": [
+      {
+        "name": "yaml-language-server",
+        "command": "yaml-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "install": "npm i -g yaml-language-server",
+        "fallback": false
+      },
+      {
+        "name": "phpantom",
+        "command": "phpantom_lsp",
+        "args": [],
+        "install": "Install PHPantom in Settings › Languages & Frameworks › Language Servers",
+        "fallback": false
+      }
+    ]
+  },
+  {
+    "id": "zig",
+    "name": "Zig",
+    "extensions": [
+      "zig",
+      "zon"
+    ],
+    "filenames": [],
+    "lineComment": "//",
+    "blockComment": [],
+    "tabSize": 4,
+    "insertSpaces": true,
+    "uiMode": "",
+    "servers": [
+      {
+        "name": "zls",
+        "command": "zls",
+        "args": [],
+        "install": "Install ZLS matching your Zig version (https://github.com/zigtools/zls/releases)",
+        "fallback": false
+      }
+    ]
+  }
+]

@@ -3,8 +3,10 @@
 package core
 
 import (
+	"context"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/UserExistsError/conpty"
 )
@@ -16,8 +18,9 @@ type PTY struct {
 }
 
 // StartPTY launches command in a pseudo console of the given size. Every chunk
-// of terminal output is passed to onData until the session ends.
-func StartPTY(command string, dir string, cols, rows int, onData func([]byte)) (*PTY, error) {
+// of terminal output is passed to onData until the session ends. env, when
+// non-nil, replaces the child environment (os.Environ() + extras otherwise).
+func StartPTY(command string, dir string, cols, rows int, env []string, onData func([]byte)) (*PTY, error) {
 	if strings.TrimSpace(command) == "" {
 		command = "powershell.exe -NoLogo -NoProfile"
 	}
@@ -30,6 +33,9 @@ func StartPTY(command string, dir string, cols, rows int, onData func([]byte)) (
 	opts := []conpty.ConPtyOption{conpty.ConPtyDimensions(cols, rows)}
 	if dir != "" {
 		opts = append(opts, conpty.ConPtyWorkDir(dir))
+	}
+	if len(env) > 0 {
+		opts = append(opts, conpty.ConPtyEnv(env))
 	}
 	c, err := conpty.Start(command, opts...)
 	if err != nil {
@@ -57,6 +63,23 @@ func (p *PTY) readLoop(onData func([]byte)) {
 			return
 		}
 	}
+}
+
+// Wait blocks until the process exits and returns its exit code. ConPTY's
+// pipe can stay open after the child exits, so Done alone may lag behind;
+// Wait polling the process handle tells a run console promptly that its
+// program finished.
+func (p *PTY) Wait() int {
+	if p == nil || p.c == nil {
+		return -1
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Hour)
+	defer cancel()
+	code, err := p.c.Wait(ctx)
+	if err != nil {
+		return -1
+	}
+	return int(code)
 }
 
 // Done is closed when the shell exits.

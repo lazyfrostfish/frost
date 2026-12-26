@@ -1,12 +1,12 @@
-# Dependencies
-node_modules/
-
 # Build outputs
+bin/
 dist/
 build/
 
 # Temp artifacts
 final_check*.png
+*.test.exe
+_scratch/
 
 # Logs
 *.log

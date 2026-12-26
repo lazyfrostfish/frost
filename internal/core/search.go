@@ -44,11 +44,29 @@ var searchSkipDirs = map[string]bool{
 // number of hits; max <= 0 means unlimited. Results are sorted by path,
 // line and column.
 func Search(root, query string, caseSensitive bool, max int) []Hit {
+	return SearchWith(root, query, SearchOptions{CaseSensitive: caseSensitive}, max)
+}
+
+// SearchOptions tunes SearchWith.
+type SearchOptions struct {
+	CaseSensitive bool
+	WholeWord     bool
+	Regex         bool
+}
+
+// SearchWith is Search with regular-expression and whole-word options.
+func SearchWith(root, query string, opts SearchOptions, max int) []Hit {
 	if query == "" {
 		return nil
 	}
 	pattern := regexp.QuoteMeta(query)
-	if !caseSensitive {
+	if opts.Regex {
+		pattern = query
+	}
+	if opts.WholeWord {
+		pattern = `(?:` + pattern + `)`
+	}
+	if !opts.CaseSensitive {
 		pattern = "(?i)" + pattern
 	}
 	re, err := regexp.Compile(pattern)

@@ -1,0 +1,70 @@
+# Orbit prompt — JetBrains Mono Nerd Font glyphs, Islands-dark palette
+# Installed by Orbit IDE. Safe to edit; Orbit recreates it if missing.
+
+format = """
+$directory$git_branch$git_status$golang$python$nodejs$rust$cmd_duration$line_break$character"""
+continuation_prompt = "▶ "
+
+add_newline = true
+
+command_timeout = 2000
+
+palette = "orbit"
+
+[palettes.orbit]
+dir = "#71a1fe"
+repo = "#3ec8b0"
+lang = "#c792ea"
+dur = "#e0a33a"
+ok = "#5fbf6b"
+err = "#f57e84"
+dim = "#6b6f76"
+
+[directory]
+style = "bold dir"
+truncation_length = 3
+truncate_to_repo = true
+read_only = " 󰌾"
+read_only_style = "err"
+
+[git_branch]
+symbol = " "
+style = "repo"
+
+[git_status]
+style = "repo"
+ahead = "⇡${count}"
+behind = "⇣${count}"
+diverged = "⇕⇡${ahead_count}⇣${behind_count}"
+conflicted = " ="
+modified = " !"
+stashed = " $"
+untracked = " ?"
+
+[golang]
+symbol = " "
+style = "lang"
+
+[python]
+symbol = " "
+style = "lang"
+
+[nodejs]
+symbol = " "
+style = "lang"
+
+[rust]
+symbol = " "
+style = "lang"
+
+[cmd_duration]
+min_time = 1500
+format = "[$duration]($style) "
+style = "dur"
+
+[character]
+success_symbol = "[❯](ok)"
+error_symbol = "[❯](err)"
+
+[status]
+disabled = true

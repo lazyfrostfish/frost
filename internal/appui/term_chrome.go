@@ -103,7 +103,7 @@ func (a *App) termStatusBar(id int) ui.Element {
 		Children(func() {
 			divider()
 			ui.Row().
-				Style(s.Height(24), s.Width(s.Fill), s.PaddingLeft(10), s.PaddingRight(10), s.Gap(8), s.Align(s.Center)).
+				Style(s.Height(24), s.Width(s.Fill), s.MinWidth(0), s.PaddingLeft(10), s.PaddingRight(10), s.Gap(8), s.Align(s.Center)).
 				Children(func() {
 					termStateChip(sess)
 					termShellChip(title)

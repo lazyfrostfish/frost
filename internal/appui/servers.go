@@ -150,7 +150,7 @@ func (a *App) installLanguageServer(lang string) {
 	langToolMu.Unlock()
 	langToolErr.Set("")
 	langToolNote.Set("")
-	go func() {
+	safeGo("appui goroutine", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 		defer cancel()
 		info, err := a.svc.LSPInstall(ctx, lang)
@@ -169,7 +169,7 @@ func (a *App) installLanguageServer(lang string) {
 			langToolNote.Set("已安装 " + name + "，打开对应语言的文件后会自动启动。")
 			a.lspReload()
 		})
-	}()
+	})
 }
 
 // settingsServersPage is the "语言服务器" page of the settings dialog:
@@ -196,7 +196,7 @@ func (a *App) settingsServersLegacyPage() {
 						settingsLoadingMu.Lock()
 						settingsLspSynced = false
 						settingsLoadingMu.Unlock()
-						go func() { postUI(a.syncSettingsWork) }()
+						safeGo("appui goroutine", func() { postUI(a.syncSettingsWork) })
 						a.toast("正在重新检测语言服务器…")
 					})
 				})

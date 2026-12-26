@@ -26,7 +26,13 @@ builds:
 archives:
   - id: orbit
     name_template: "orbit_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
-    formats: [zip]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+      - goos: linux
+        formats: [tar.gz]
+      - goos: darwin
+        formats: [tar.gz]
     files:
       - README.md
       - docs/CONFIGURATION.md

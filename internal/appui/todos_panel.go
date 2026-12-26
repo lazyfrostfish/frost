@@ -28,19 +28,19 @@ func (a *App) refreshTodos() {
 	}
 	todoBusy.Set(true)
 	todoMu.Unlock()
-	go func() {
+	safeGo("appui goroutine", func() {
 		items := a.svc.Todos()
 		postUI(func() {
 			todoItems.Set(items)
 			todoBusy.Set(false)
 		})
-	}()
+	})
 }
 
 // todosPanel is the TODO tool window: markers across the project, grouped
 // by badge kind, each opening at its line.
 func (a *App) todosPanel() {
-	ui.Effect(func() {
+	safeEffect(func() {
 		// rescan when the project changes
 		a.project.Get()
 		a.refreshTodos()

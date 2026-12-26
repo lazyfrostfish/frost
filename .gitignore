@@ -7,6 +7,12 @@ build/
 final_check*.png
 *.test.exe
 _scratch/
+*.stackdump
+nul
+# Local screenshots / recordings
+*.mp4
+/report*.png
+/shot*.png
 
 # Logs
 *.log

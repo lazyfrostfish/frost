@@ -299,7 +299,7 @@ func (a *App) openGitDiff(rel string, staged bool) {
 	}
 	a.diffOpen.Set(true)
 	a.diffSnap.Set(&diffSnapshot{Rel: rel, Staged: staged, Loading: true})
-	go func() {
+	safeGo("appui goroutine", func() {
 		out, ok := a.svc.GitDiffFor(rel, staged)
 		snap := &diffSnapshot{Rel: rel, Staged: staged}
 		if !ok || strings.TrimSpace(out) == "" {
@@ -315,7 +315,7 @@ func (a *App) openGitDiff(rel string, staged bool) {
 				a.diffSnap.Set(snap)
 			}
 		})
-	}()
+	})
 }
 
 func (a *App) applyGitHunk(snap *diffSnapshot, h parsedHunk) {
@@ -324,7 +324,7 @@ func (a *App) applyGitHunk(snap *diffSnapshot, h parsedHunk) {
 	}
 	rel, staged, raw := snap.Rel, snap.Staged, h.Raw
 	a.gitBusy.Set(true)
-	go func() {
+	safeGo("appui goroutine", func() {
 		err := a.svc.GitApplyHunk(rel, raw, staged)
 		postUI(func() {
 			a.gitBusy.Set(false)
@@ -340,7 +340,7 @@ func (a *App) applyGitHunk(snap *diffSnapshot, h parsedHunk) {
 			a.refreshGit()
 			a.openGitDiff(rel, staged)
 		})
-	}()
+	})
 }
 
 func (a *App) gitDiffDialog() {
@@ -567,7 +567,7 @@ func (a *App) openBlame(rel, name string) {
 	}
 	a.blameOpen.Set(true)
 	a.blameSnap.Set(&blameSnapshot{Rel: rel, Loading: true})
-	go func() {
+	safeGo("appui goroutine", func() {
 		lines := a.svc.GitBlame(rel)
 		snap := &blameSnapshot{Rel: rel, Lines: lines}
 		if len(lines) == 0 {
@@ -578,7 +578,7 @@ func (a *App) openBlame(rel, name string) {
 				a.blameSnap.Set(snap)
 			}
 		})
-	}()
+	})
 }
 
 func (a *App) blameDialog() {

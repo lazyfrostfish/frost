@@ -98,11 +98,11 @@ func (a *App) toggleBreakpoint(path string, line int) {
 	}
 	a.debugMu.Unlock()
 	if sess != nil && sess.client != nil {
-		go func() {
+		safeGo("appui goroutine", func() {
 			for f, ls := range bps {
 				_, _ = sess.client.SetBreakpoints(f, ls)
 			}
-		}()
+		})
 	}
 	a.bump()
 }
@@ -135,7 +135,7 @@ func (a *App) startDebug() {
 	a.debugVars.Set(nil)
 	a.debugOutput.Set([]string{"> dlv dap --listen " + addr + "  (" + p.Root + ")"})
 	httpDebug := a
-	go func() {
+	safeGo("appui goroutine", func() {
 		cmd := exec.Command("dlv", "dap", "--listen", addr)
 		cmd.Dir = p.Root
 		cmd.Stdout = debugLogWriter{a: httpDebug}
@@ -201,7 +201,7 @@ func (a *App) startDebug() {
 			a.appendDebugOutput("configurationDone: " + err.Error())
 		}
 		postUI(func() { a.debugStatus.Set("运行中") })
-	}()
+	})
 }
 
 func (a *App) failDebug(sess *debugSession, msg string) {
@@ -325,11 +325,11 @@ func (a *App) debugContinue() {
 		return
 	}
 	thread := a.debugThread.Peek()
-	go func() {
+	safeGo("appui goroutine", func() {
 		if err := sess.client.Continue(thread); err != nil {
 			a.appendDebugOutput("continue: " + err.Error())
 		}
-	}()
+	})
 }
 
 func (a *App) debugStep(kind string) {
@@ -340,7 +340,7 @@ func (a *App) debugStep(kind string) {
 		return
 	}
 	thread := a.debugThread.Peek()
-	go func() {
+	safeGo("appui goroutine", func() {
 		var err error
 		switch kind {
 		case "next":
@@ -353,7 +353,7 @@ func (a *App) debugStep(kind string) {
 		if err != nil {
 			a.appendDebugOutput(kind + ": " + err.Error())
 		}
-	}()
+	})
 }
 
 func (a *App) stopDebug() {
@@ -369,7 +369,7 @@ func (a *App) stopDebug() {
 		})
 		return
 	}
-	go func() {
+	safeGo("appui goroutine", func() {
 		if sess.client != nil {
 			_ = sess.client.Disconnect(true)
 			_ = sess.client.Close()
@@ -378,7 +378,7 @@ func (a *App) stopDebug() {
 			_ = sess.cmd.Process.Kill()
 			_ = sess.cmd.Wait()
 		}
-	}()
+	})
 	a.debugRunning.Set(false)
 	a.debugStopped.Set(false)
 	a.debugStatus.Set("未启动")

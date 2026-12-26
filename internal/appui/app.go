@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"orbit/assets"
+	"orbit/internal/core"
 	"orbit/internal/orbit"
 	"orbit/internal/textenc"
 
@@ -63,20 +64,38 @@ var (
 	postQueue []func()
 )
 
+// safePost wraps a callback handed to ctx.Post so a panic in a UI callback
+// runs into the error log instead of the window's event loop.
+func safePost(fn func()) func() {
+	return func() {
+		defer func() {
+			if r := recover(); r != nil {
+				core.LogPanic("appui post", r)
+			}
+		}()
+		fn()
+	}
+}
+
 // postUI runs fn on the main thread from any goroutine, as soon as the
-// window can handle it.
+// window can handle it. A panic in fn is logged and never reaches the UI
+// loop or crashes the process.
 func postUI(fn func()) {
+	if fn == nil {
+		return
+	}
+	wrapped := safePost(fn)
 	postMu.Lock()
 	ctx := appCtx
 	if ctx == nil {
 		// The view has not been built yet: hold the work until it is, so a
 		// background loader never touches signals from its own goroutine.
-		postQueue = append(postQueue, fn)
+		postQueue = append(postQueue, wrapped)
 		postMu.Unlock()
 		return
 	}
 	postMu.Unlock()
-	ctx.Post(fn)
+	ctx.Post(wrapped)
 }
 
 // setAppCtx records the view's context and flushes work queued before the
@@ -87,6 +106,13 @@ func setAppCtx(ctx *ui.Context) {
 	queued := postQueue
 	postQueue = nil
 	postMu.Unlock()
+	if ctx == nil {
+		// No window to flush into: keep the work queued for the next build.
+		postMu.Lock()
+		postQueue = append(queued, postQueue...)
+		postMu.Unlock()
+		return
+	}
 	for _, fn := range queued {
 		ctx.Post(fn)
 	}
@@ -517,14 +543,14 @@ func Run(svc *orbit.Service, root string) error {
 			if absRoot != "" {
 				a.loadProject(absRoot)
 			}
-			go func() {
+			safeGo("appui goroutine", func() {
 				registerThemeFonts()
 				postUI(func() {
 					a.fullShell.Set(true)
 					ui.Current().After(120*time.Millisecond, func() { shellMotionReady.Set(true) })
 					go registerExtraThemeFonts()
 				})
-			}()
+			})
 		})
 	})
 	return mygo.App.Run()
@@ -617,14 +643,25 @@ func (a *App) view() {
 			a.mountPalette()
 			a.mountGlobalSearch()
 			trace("view children palette %.1fms", float64(time.Since(tPalette).Microseconds())/1000)
-			ui.Effect(func() {
+			safeEffect(func() {
 				a.toastSeq.Get()
 				a.toastMu.Lock()
 				msg := a.toastText
 				a.toastText = ""
 				a.toastMu.Unlock()
 				if msg != "" {
-					ui.Current().Toast(msg)
+					ctx := currentUIContext()
+					if ctx != nil {
+						ctx.Toast(msg)
+					} else {
+						// Requeue: a toast can be raised by the view's first
+						// build; show it once the context is available.
+						a.toastMu.Lock()
+						if a.toastText == "" {
+							a.toastText = msg
+						}
+						a.toastMu.Unlock()
+					}
 				}
 			})
 			ui.ToastViewport(func(v ui.Element) {
@@ -640,19 +677,30 @@ func (a *App) toast(msg string) {
 	if strings.TrimSpace(msg) == "" {
 		return
 	}
-	ui.Current().Toast(msg)
+	// Toast needs a window; a toast triggered from startup code or a headless
+	// path must not panic the process.
+	if ctx := currentUIContext(); ctx != nil {
+		ctx.Toast(msg)
+		return
+	}
+	a.notifyToast(msg)
 }
 
 func (a *App) errorToast(err error) {
 	if err == nil {
 		return
 	}
-	ui.Current().AddToast(ui.Toast{Title: err.Error(), Type: "error", Timeout: 6000})
+	if ctx := currentUIContext(); ctx != nil {
+		ctx.AddToast(ui.Toast{Title: err.Error(), Type: "error", Timeout: 6000})
+		return
+	}
+	a.notifyToast(err.Error())
 }
 
 // notifyToast shows a toast from a background goroutine. The message is
 // parked and a signal wakes the UI-thread effect in view that shows it,
-// since ui.Current() is only valid on the main thread.
+// since ui.Current() is only valid on the main thread. Before the window's
+// view exists the toast is parked and the effect shows it on first build.
 func (a *App) notifyToast(msg string) {
 	if strings.TrimSpace(msg) == "" {
 		return
@@ -661,7 +709,7 @@ func (a *App) notifyToast(msg string) {
 		a.toastMu.Lock()
 		a.toastText = msg
 		a.toastMu.Unlock()
-		a.toastSeq.Update(func(v int) int { return v + 1 })
+		ui.Current().Toast(msg)
 	})
 }
 
@@ -756,14 +804,14 @@ func (a *App) showProjectShell(abs string) {
 	a.runConfig.Set("")
 	// Detecting the run configuration touches the file system; do it off
 	// the first-frame path and fill the toolbar when it is ready.
-	go func() {
+	safeGo("appui goroutine", func() {
 		cfg := detectRunConfigAt(abs)
 		postUI(func() {
 			if p := a.project.Peek(); p != nil && p.Root == abs {
 				a.runConfig.Set(cfg)
 			}
 		})
-	}()
+	})
 	a.projectLoading.Set(true)
 }
 
@@ -779,7 +827,7 @@ func frameHex(p palette) string {
 // projects in the meantime.
 func (a *App) loadProject(abs string) {
 	trace("loadProject start %s", abs)
-	go func() {
+	safeGo("appui goroutine", func() {
 		st, err := a.svc.OpenProject(abs)
 		postUI(func() {
 			p := a.project.Peek()
@@ -794,7 +842,7 @@ func (a *App) loadProject(abs string) {
 			a.applyState(st)
 			a.page.Set("projects")
 		})
-	}()
+	})
 }
 
 func (a *App) openProject(path string) {
@@ -821,7 +869,7 @@ func (a *App) openProject(path string) {
 }
 
 func (a *App) pickProject() {
-	go func() {
+	safeGo("appui goroutine", func() {
 		path, err := a.svc.PickProject(context.Background())
 		if err != nil {
 			postUI(func() { a.errorToast(err) })
@@ -831,7 +879,7 @@ func (a *App) pickProject() {
 			return
 		}
 		postUI(func() { a.openProject(path) })
-	}()
+	})
 }
 
 func (a *App) closeProject() {
@@ -847,7 +895,7 @@ func (a *App) refreshProject() {
 	}
 	root := p.Root
 	a.projectLoading.Set(true)
-	go func() {
+	safeGo("appui goroutine", func() {
 		st := a.svc.Refresh()
 		postUI(func() {
 			cur := a.project.Peek()
@@ -859,7 +907,7 @@ func (a *App) refreshProject() {
 			a.recent.Set(st.Recent)
 			a.refreshGit()
 		})
-	}()
+	})
 }
 
 func (a *App) createProject(parent, name string, gitInit bool) {
@@ -868,7 +916,7 @@ func (a *App) createProject(parent, name string, gitInit bool) {
 		a.toast("请输入项目名称")
 		return
 	}
-	go func() {
+	safeGo("appui goroutine", func() {
 		st, err := a.svc.CreateProject(context.Background(), parent, name, gitInit)
 		postUI(func() {
 			if err != nil {
@@ -878,7 +926,7 @@ func (a *App) createProject(parent, name string, gitInit bool) {
 			a.applyState(st)
 			a.page.Set("projects")
 		})
-	}()
+	})
 }
 
 // ---- files and tabs ----
@@ -1541,10 +1589,10 @@ func (a *App) loadDiagnostics(path string) {
 			text = string(b)
 		}
 	}
-	go func() {
+	safeGo("appui goroutine", func() {
 		issues := a.svc.Diagnostics(path, text)
 		postUI(func() { a.problems.Set(issues) })
-	}()
+	})
 }
 
 func (a *App) detectRunConfig() string {
@@ -1610,9 +1658,9 @@ func (a *App) search() {
 		WholeWord:     a.searchWord.Peek(),
 		Regex:         a.searchRegex.Peek(),
 	}
-	go func() {
+	safeGo("appui goroutine", func() {
 		postUI(func() { a.searchHits.Set(a.svc.SearchWith(q, opts)) })
-	}()
+	})
 }
 
 // ---- run ----
@@ -1732,7 +1780,7 @@ func (a *App) runWithDir(command, label, dir string) {
 	a.runCancel = cancel
 	a.runStdin = stdinW
 	a.runMu.Unlock()
-	go func() {
+	safeGo("appui goroutine", func() {
 		start := nowStamp()
 		text := command
 		if label != "" && label != command {
@@ -1768,7 +1816,7 @@ func (a *App) runWithDir(command, label, dir string) {
 			}
 			a.running.Set(false)
 		})
-	}()
+	})
 }
 
 func (a *App) stopRun() {
@@ -1838,6 +1886,8 @@ func (a *App) copyRunOutput() {
 			if text != "" {
 				copyText(text)
 				a.toast("已复制运行输出")
+			} else {
+				a.toast("运行控制台暂无输出")
 			}
 			return
 		}
@@ -1849,6 +1899,7 @@ func (a *App) copyRunOutput() {
 		b.WriteByte('\n')
 	}
 	if b.Len() == 0 {
+		a.toast("运行控制台暂无输出")
 		return
 	}
 	copyText(strings.TrimRight(b.String(), "\n"))
@@ -1903,8 +1954,8 @@ func (a *App) openSettings(tab string) {
 	a.settingsOpen.Set(true)
 	// The language-server scan stats every tool binary; it runs in the
 	// background so opening the dialog never waits on it.
-	go func() { postUI(a.syncSettingsWork) }()
-	go func() { postUI(a.warmSettingsFonts) }()
+	safeGo("appui goroutine", func() { postUI(a.syncSettingsWork) })
+	safeGo("appui goroutine", func() { postUI(a.warmSettingsFonts) })
 }
 
 // warmSettingsFonts loads the installed font list in the background while
@@ -1924,7 +1975,7 @@ func beginSettingsLoad() {
 	epoch := settingsLoadEpoch
 	settingsLoadingMu.Unlock()
 	settingsLoading.Set(true)
-	go func() {
+	safeGo("appui goroutine", func() {
 		time.Sleep(90 * time.Millisecond)
 		postUI(func() {
 			settingsLoadingMu.Lock()
@@ -1934,7 +1985,7 @@ func beginSettingsLoad() {
 				settingsLoading.Set(false)
 			}
 		})
-	}()
+	})
 }
 
 // syncSettingsWork runs the deferred part of opening settings: the
@@ -1948,7 +1999,7 @@ func (a *App) syncSettingsWork() {
 	}
 	settingsLspBusy = true
 	settingsLoadingMu.Unlock()
-	go func() {
+	safeGo("appui goroutine", func() {
 		list := a.svc.LSPTools()
 		postUI(func() {
 			langToolList.Set(&list)
@@ -1957,7 +2008,7 @@ func (a *App) syncSettingsWork() {
 			settingsLspBusy = false
 			settingsLoadingMu.Unlock()
 		})
-	}()
+	})
 }
 
 // closeSettings is called once the dialog has left the screen.

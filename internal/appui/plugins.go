@@ -301,7 +301,7 @@ func (a *App) runPluginCommand(pluginKey, cmdID string) {
 	if p := a.project.Peek(); p != nil {
 		dir = p.Root
 	}
-	go func() {
+	safeGo("appui goroutine", func() {
 		out, err := runShellLine(dir, line, cmd.Args)
 		postUI(func() {
 			if err != nil {
@@ -318,7 +318,7 @@ func (a *App) runPluginCommand(pluginKey, cmdID string) {
 				a.toast(name + " 已执行")
 			}
 		})
-	}()
+	})
 }
 
 func runShellLine(dir, line string, args []string) (string, error) {
@@ -412,14 +412,14 @@ func (a *App) settingsPluginsPage() {
 								a.toast("已启用插件 " + p.manifest.Name)
 								if script := strings.TrimSpace(p.manifest.OnActivate); script != "" {
 									dir := p.dir
-									go func() {
+									safeGo("appui goroutine", func() {
 										out, err := runShellLine(dir, script, nil)
 										postUI(func() {
 											if err != nil {
 												a.toast("插件激活失败: " + truncateRunes(strings.TrimSpace(out+" "+err.Error()), 100))
 											}
 										})
-									}()
+									})
 								}
 							})
 						}

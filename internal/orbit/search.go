@@ -203,7 +203,7 @@ func searchProjectParallelM(root, relRoot string, m *searchMatcher, max, workers
 	var wg sync.WaitGroup
 	wg.Add(workers)
 	for i := 0; i < workers; i++ {
-		go func() {
+		core.Go("orbit: search worker", func() {
 			defer wg.Done()
 			for job := range jobs {
 				res := searchResult{
@@ -216,7 +216,7 @@ func searchProjectParallelM(root, relRoot string, m *searchMatcher, max, workers
 					return
 				}
 			}
-		}()
+		})
 	}
 	go func() {
 		wg.Wait()

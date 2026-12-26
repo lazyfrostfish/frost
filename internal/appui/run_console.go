@@ -63,6 +63,15 @@ func (s *runPtySession) writeInput(text string) error {
 	return nil
 }
 
+// Clear asks the running program to clear its terminal screen (ED 2, ED 3
+// to drop the scrollback, then home the cursor). It writes the standard
+// escape sequences to the PTY; a full-screen program such as vim redraws on
+// the next frame instead of repainting its stale buffer.
+func (s *runPtySession) clear() error {
+	_, err := s.writeRaw([]byte("\x1b[2J\x1b[3J\x1b[H"))
+	return err
+}
+
 // closeInput sends the console's end-of-input sequence (Ctrl+D).
 func (s *runPtySession) closeInput() {
 	_, _ = s.writeRaw([]byte{4})
@@ -178,7 +187,7 @@ func startRunPty(s *runPtySession, dir, command string, onExit func(code int)) e
 	s.pty = pty
 	s.widget = w
 	s.mu.Unlock()
-	go func() {
+	safeGo("appui goroutine", func() {
 		code := pty.Wait()
 		s.mu.Lock()
 		s.finished = true
@@ -187,8 +196,23 @@ func startRunPty(s *runPtySession, dir, command string, onExit func(code int)) e
 		if onExit != nil {
 			onExit(code)
 		}
-	}()
+	})
 	return nil
+}
+
+// runViewKey is the visual configuration of the run console widget: theme,
+// palette, font and size. The widget element is rebuilt only when this
+// changes, so a theme change elsewhere in the window does not rebuild the
+// console element and lose its keyboard focus.
+type runViewKey struct {
+	theme   int
+	console string
+	dark    bool
+	family  string
+	size    float32
+	bg      s.Color
+	fg      s.Color
+	ansi    [16]uint32
 }
 
 // runConsoleView renders the live terminal of the Run console inside the
@@ -201,19 +225,34 @@ func (a *App) runConsoleView(sess *runPtySession) {
 	if w == nil {
 		return
 	}
-	ui.Dynamic(func() {
-		themeVersion.Get()
+	// The widget is kept across theme changes: switching the theme rebuilds
+	// the view, but the console keeps its focus and can still be typed into.
+	ui.DynamicOn(func() runViewKey {
 		family := terminalFont()
 		size := float32(setTerminalSize.Get())
 		fg, ansi := terminalPalette(setConsoleTheme.Get(), isDarkTheme())
-		bg := editorBg()
-		w.ViewOnTheme(family, size, bg, fg, ansi).
+		return runViewKey{
+			theme:   themeVersion.Get(),
+			console: setConsoleTheme.Get(),
+			dark:    isDarkTheme(),
+			family:  family,
+			size:    size,
+			bg:      editorBg(),
+			fg:      fg,
+			ansi:    ansi,
+		}
+	}, func(k runViewKey) {
+		family := k.family
+		if family == "" {
+			family = fontTerm
+		}
+		w.ViewOnTheme(family, k.size, k.bg, k.fg, k.ansi).
 			Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.Cursor(s.CursorText)).
 			OnClick(func() { a.focusRunConsole() })
 	})
 	// Ask for focus after the console element is built so the user can type
 	// immediately after starting a run, without clicking the output first.
-	ui.Effect(func() {
+	safeEffect(func() {
 		ui.Untrack(func() struct{} {
 			ui.Current().After(30*time.Millisecond, func() {
 				if a.currentRunConsole() == sess {

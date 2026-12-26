@@ -7,7 +7,21 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"orbit/internal/core"
 )
+
+// currentTermContext returns the active window context. It tracks the last
+// window the widget was viewed in and returns nil when there is none, so a
+// terminal widget built before the window exists never panics.
+func currentTermContext() (ctx *ui.Context) {
+	defer func() {
+		if r := recover(); r != nil {
+			ctx = nil
+		}
+	}()
+	return ui.Current()
+}
 
 // Widget is a native terminal view: it renders the screen grid and feeds
 // keyboard input to a writer (the PTY). Mount it inside a fixed-size box;
@@ -98,6 +112,11 @@ func (w *Widget) Feed(data []byte) {
 	if w == nil || w.closed.Load() {
 		return
 	}
+	defer func() {
+		if r := recover(); r != nil {
+			core.LogPanic("term: widget feed", r)
+		}
+	}()
 	w.parser.Feed(data)
 	w.wake()
 }
@@ -126,7 +145,11 @@ func (w *Widget) wake() {
 		if w.closed.Load() {
 			return
 		}
-		defer func() { _ = recover() }()
+		defer func() {
+			if r := recover(); r != nil {
+				core.LogPanic("term: repaint wake", r)
+			}
+		}()
 		w.outVer.Update(func(v uint64) uint64 { return v + 1 })
 	})
 }
@@ -163,7 +186,7 @@ func (w *Widget) ViewOn(family string, size float32, bg s.Color) ui.Element {
 }
 
 func (w *Widget) viewOn(family string, size float32, bg s.Color) ui.Element {
-	w.ctx = ui.Current()
+	w.ctx = currentTermContext()
 	font := ui.Font{Family: family, Size: size}
 	metrics := font.Metrics()
 	key := fmt.Sprintf("%s|%v", family, size)
@@ -189,6 +212,16 @@ func (w *Widget) viewOn(family string, size float32, bg s.Color) ui.Element {
 	}
 	w.mu.Unlock()
 
+	// Remember whether the view had focus so a theme/font rebuild of the
+	// element (ViewOnTheme is called again inside ui.Dynamic) hands focus
+	// back to the new node instead of dropping keys typed into the shell.
+	hadFocus := false
+	if w.el.Valid() {
+		func() {
+			defer func() { _ = recover() }()
+			hadFocus = w.el.Focused()
+		}()
+	}
 	row := ui.Box().
 		Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.Background(bg)).
 		Focusable().
@@ -208,11 +241,29 @@ func (w *Widget) viewOn(family string, size float32, bg s.Color) ui.Element {
 		})
 
 	w.el = row
-	ui.Effect(func() {
+	if hadFocus {
+		row.Focus(ui.FocusOptions{NoRing: true, PreventScroll: true})
+	}
+	safeEffect(func() {
 		w.outVer.Get()
-		w.el.Repaint()
+		if w.el.Valid() {
+			w.el.Repaint()
+		}
 	})
 	return row
+}
+
+// safeEffect is ui.Effect that logs a panic in the effect body instead of
+// letting it unwind through the window's frame code.
+func safeEffect(fn func()) {
+	ui.Effect(func() {
+		defer func() {
+			if r := recover(); r != nil {
+				core.LogPanic("term: repaint effect", r)
+			}
+		}()
+		fn()
+	})
 }
 
 // handleKey converts key events into PTY bytes. Returns true when taken.

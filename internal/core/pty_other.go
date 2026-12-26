@@ -63,24 +63,40 @@ func StartPTY(command, dir string, cols, rows int, env []string, onData func([]b
 	_ = w.Close()
 	p := &PTY{cmd: cmd, in: in, out: r, done: make(chan struct{})}
 	go func() {
+		defer close(p.done)
+		defer func() {
+			if r := recover(); r != nil {
+				LogPanic("core: PTY read loop", r)
+			}
+		}()
+		emit := func(b []byte) {
+			if onData == nil {
+				return
+			}
+			defer func() {
+				if r := recover(); r != nil {
+					LogPanic("core: PTY onData", r)
+				}
+			}()
+			onData(b)
+		}
 		buf := make([]byte, 32*1024)
 		for {
 			n, rerr := r.Read(buf)
 			if n > 0 {
 				chunk := make([]byte, n)
 				copy(chunk, buf[:n])
-				onData(chunk)
+				emit(chunk)
 			}
 			if rerr != nil {
 				if rerr != io.EOF && !errors.Is(rerr, os.ErrClosed) {
-					onData([]byte("\r\n[终端会话已结束]\r\n"))
+					emit([]byte("\r\n[终端会话已结束]\r\n"))
 				}
 				break
 			}
 		}
 		_ = r.Close()
 		_ = cmd.Wait()
-		close(p.done)
 	}()
 	return p, nil
 }

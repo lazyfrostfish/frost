@@ -170,7 +170,7 @@ func lspOverrideActive(ov lspServerOverride) bool {
 // status and custom executable/arguments on the right, like OpenIDEA.
 func (a *App) lspSettingsView() {
 	// Load the editor fields whenever another language is selected.
-	ui.Effect(func() {
+	safeEffect(func() {
 		sel := lspSettingsSelected.Get()
 		if lspSettingsEditLang.Peek() == sel {
 			return
@@ -563,7 +563,7 @@ func (a *App) lspSettingsDetail(info orbit.LSPToolInfo, ov lspServerOverride) {
 						settingsLoadingMu.Lock()
 						settingsLspSynced = false
 						settingsLoadingMu.Unlock()
-						go func() { postUI(a.syncSettingsWork) }()
+						safeGo("appui goroutine", func() { postUI(a.syncSettingsWork) })
 						a.lspToolsSync()
 						a.lspReload()
 					})

@@ -58,7 +58,7 @@ func (a *App) syncBackgroundSettings() {
 		if path == "" {
 			backgroundSrc.Set(nil)
 		} else {
-			go func() {
+			safeGo("appui goroutine", func() {
 				src, err := loadBackgroundImage(path, blur, sat)
 				postUI(func() {
 					bgStateMu.Lock()
@@ -73,7 +73,7 @@ func (a *App) syncBackgroundSettings() {
 					}
 					backgroundSrc.Set(src)
 				})
-			}()
+			})
 		}
 	}
 	if glassChanged {
@@ -94,7 +94,7 @@ func (a *App) refreshBackground() {
 // chooseBackgroundImage opens the native picker and sets the chosen picture
 // as the background image.
 func (a *App) chooseBackgroundImage() {
-	go func() {
+	safeGo("appui goroutine", func() {
 		f, err := a.svc.PickFile(context.Background())
 		if err != nil || f.Path == "" {
 			return
@@ -104,7 +104,7 @@ func (a *App) chooseBackgroundImage() {
 			a.refreshBackground()
 			a.toast("已设置背景图片：" + filepath.Base(f.Path))
 		})
-	}()
+	})
 }
 
 // backgroundActive reports whether a background picture setting is active.

@@ -1017,7 +1017,7 @@ func (a *App) submitNewProject() {
 	sample := a.newProjectSample.Peek()
 	gitInit := a.dlgGitInit.Peek()
 	a.newProjectOpen.Set(false)
-	go func() {
+	safeGo("appui goroutine", func() {
 		st, err := a.svc.CreateProject(context.Background(), parent, name, gitInit)
 		if err != nil {
 			postUI(func() { a.errorToast(err) })
@@ -1056,5 +1056,5 @@ func (a *App) submitNewProject() {
 				}
 			}
 		})
-	}()
+	})
 }

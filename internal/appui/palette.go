@@ -564,7 +564,7 @@ func (a *App) formatActive() {
 		a.toast("只有 Go 文件支持格式化")
 		return
 	}
-	go func() {
+	safeGo("appui goroutine", func() {
 		edits, err := a.svc.LSPFormat(context.Background(), t.path)
 		if err != nil {
 			a.notifyError(err)
@@ -601,5 +601,5 @@ func (a *App) formatActive() {
 			})
 			a.toast("已格式化 " + t.name)
 		})
-	}()
+	})
 }

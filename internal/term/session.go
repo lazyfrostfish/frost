@@ -42,7 +42,11 @@ func startSession(dir, command, shell string, cols, rows int) (*Session, error) 
 		}
 		// Output can still arrive while the session is tearing down; never
 		// let a late PTY callback panic the app.
-		defer func() { _ = recover() }()
+		defer func() {
+			if r := recover(); r != nil {
+				core.LogPanic("term: PTY output", r)
+			}
+		}()
 		w.Feed(b)
 	})
 	if err != nil {

@@ -37,7 +37,7 @@ func (a *App) wireEditor(t *tab) {
 		line, col := lspLineCol(snap, r.Offset)
 		start, end := wordRangeAt(snap, r.Offset)
 		snapVer := r.Version
-		go func() {
+		safeGo("appui goroutine", func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 			defer cancel()
 			h, err := a.svc.LSPHover(ctx, t.path, line, col)
@@ -52,13 +52,13 @@ func (a *App) wireEditor(t *tab) {
 				_ = snapVer
 				t.st.ShowHover(start, end, doc, nil)
 			})
-		}()
+		})
 	}
 
 	t.st.OnDefinition = func(off int) {
 		snap := t.buf.Snapshot()
 		line, col := lspLineCol(snap, off)
-		go func() {
+		safeGo("appui goroutine", func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 			defer cancel()
 			locs, err := a.svc.LSPDefinition(ctx, t.path, line, col)
@@ -72,7 +72,7 @@ func (a *App) wireEditor(t *tab) {
 					nt.st.GoTo(editor.Pos{Line: max(loc.Line-1, 0), Col: max(loc.Col-1, 0)})
 				}
 			})
-		}()
+		})
 	}
 
 	t.st.OnCompletion = func(r editor.CompletionRequest) {
@@ -81,20 +81,20 @@ func (a *App) wireEditor(t *tab) {
 		// Ask the language server; when no server is available/ready or it
 		// returns nothing, fall back to local word completions. Slow servers
 		// (gopls on first index) fall back after 350ms without blocking.
-		go func() {
+		safeGo("appui goroutine", func() {
 			type result struct {
 				items []editor.Completion
 				err   error
 			}
 			ch := make(chan result, 1)
-			go func() {
+			safeGo("appui goroutine", func() {
 				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 				defer cancel()
 				raw, e := a.svc.LSPComplete(ctx, t.path, line, col)
 				// Convert even on error: some servers return usable items
 				// alongside a non-nil protocol error.
 				ch <- result{items: convertLSPCompletions(raw), err: e}
-			}()
+			})
 			var out []editor.Completion
 			select {
 			case res := <-ch:
@@ -138,7 +138,7 @@ func (a *App) wireEditor(t *tab) {
 					t.st.ShowCompletions(start, out)
 				}
 			})
-		}()
+		})
 	}
 }
 
@@ -376,11 +376,11 @@ func languageKeywords(filename string) []string {
 	return nil
 }
 func (a *App) lspEnsure(t *tab) {
-	go func() {
+	safeGo("appui goroutine", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		_, _ = a.svc.LSPStart(ctx, lspDisplayLang(lspLangKey(t.lang)))
-	}()
+	})
 }
 
 // lspDidOpen announces the file to gopls once the server is up and pulls
@@ -392,7 +392,7 @@ func (a *App) lspDidOpen(t *tab) {
 	}
 	text := t.buf.String()
 	ver := t.buf.Version()
-	go func() {
+	safeGo("appui goroutine", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		key := lspLangKey(t.lang)
@@ -428,7 +428,7 @@ func (a *App) lspDidOpen(t *tab) {
 		}
 		a.fetchLSPDiagnostics(t, text, ver)
 		postUI(func() { a.refreshInlays(t) })
-	}()
+	})
 }
 
 // editorChanged debounces edits and pushes the text to gopls, then
@@ -478,12 +478,12 @@ func (a *App) lspDidSave(t *tab) {
 	if lspLangKey(t.lang) == "" {
 		return
 	}
-	go func() {
+	safeGo("appui goroutine", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 		_ = a.svc.LSPDidSave(ctx, t.path)
 		postUI(func() { a.refreshInlays(t) })
-	}()
+	})
 }
 
 // closeEditorLSP cancels pending sync work and tells gopls the file closed.
@@ -505,11 +505,11 @@ func (a *App) closeEditorLSP(t *tab) {
 		t.sigTimer.Stop()
 		t.sigTimer = nil
 	}
-	go func() {
+	safeGo("appui goroutine", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 		_ = a.svc.LSPDidClose(ctx, t.path)
-	}()
+	})
 }
 
 // fetchLSPDiagnostics maps the server's diagnostics for the tab into the

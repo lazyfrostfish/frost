@@ -18,12 +18,12 @@ var (
 
 func loadFontFamilies() {
 	fontFamiliesOnce.Do(func() {
-		go func() {
+		safeGo("appui goroutine", func() {
 			list := ui.FontFamilies()
 			postUI(func() {
 				fontFamiliesSig.Set(list)
 			})
-		}()
+		})
 	})
 }
 

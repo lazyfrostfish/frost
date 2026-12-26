@@ -12,21 +12,37 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// runPanel streams the output of the run configuration as an interactive
+// runPanel shows the output of the run configuration as an interactive
 // console: a live terminal view when the run is backed by a pseudo terminal
 // (typing goes directly into the program by clicking the output), plus a
-// line-buffered output fallback and a status strip.
+// line-buffered output fallback and a status strip. The header strip is bound
+// to a.running/a.runExit; the body (console or output lines) is built in an
+// inner Dynamic so streamed lines do not rebuild the console element or the
+// stdin input (which would drop their focus).
 func (a *App) runPanel() {
+	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0), s.Background(cFrame)).Children(func() {
+		ui.Dynamic(func() {
+			running := a.running.Get()
+			exit := a.runExit.Get()
+			sess := a.currentRunConsole()
+			hasConsole := false
+			if sess != nil {
+				sess.mu.Lock()
+				hasConsole = sess.widget != nil
+				sess.mu.Unlock()
+			}
+			ui.Dynamic(func() {
+				a.runPanelBody(running, exit, sess, hasConsole)
+			})
+		})
+	})
+}
+
+// runPanelBody is the run panel under its reactive state: the empty hint,
+// the live PTY console with the status strip, or the line output with the
+// status strip and the stdin row while running.
+func (a *App) runPanelBody(running bool, exit int, sess *runPtySession, hasConsole bool) {
 	lines := a.runLines()
-	running := a.running.Get()
-	exit := a.runExit.Get()
-	sess := a.currentRunConsole()
-	hasConsole := false
-	if sess != nil {
-		sess.mu.Lock()
-		hasConsole = sess.widget != nil
-		sess.mu.Unlock()
-	}
 	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0), s.Background(cFrame)).Children(func() {
 		if len(lines) == 0 && !running && !hasConsole {
 			ui.Column().
@@ -55,13 +71,20 @@ func (a *App) runPanel() {
 		// a run backed by a pseudo terminal renders its live terminal view:
 		// typing goes straight into the program by clicking the console.
 		if hasConsole && sess != nil {
-			ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0)).Children(func() {
-				ui.Box().
-					Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0), s.PaddingLeft(10), s.PaddingRight(8),
-						s.PaddingTop(8), s.PaddingBottom(6), s.Background(editorBg())).
-					Children(func() { a.runConsoleView(sess) })
-				a.runStatusStrip(running, exit, lines, true)
-			})
+			ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0)).
+				ContextMenu(func(m *ui.Menu) {
+					m.Item("复制全部输出").Shortcut(ui.Cmd, ui.KeyC).OnClick(a.copyRunOutput)
+					m.Separator()
+					m.Item("重新运行").Shortcut(ui.Cmd, ui.KeyF5).OnClick(a.run)
+					m.Item("清除屏幕").OnClick(a.clearRun)
+				}).
+				Children(func() {
+					ui.Box().
+						Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0), s.PaddingLeft(10), s.PaddingRight(8),
+							s.PaddingTop(8), s.PaddingBottom(6), s.Background(editorBg())).
+						Children(func() { a.runConsoleView(sess) })
+					a.runStatusStrip(running, exit, lines, true)
+				})
 			return
 		}
 
@@ -161,39 +184,59 @@ func (a *App) runPanel() {
 	})
 }
 
+// runStatusInfo is the run status strip's state dot, label colour and text.
+type runStatusInfo struct {
+	dot   s.Color
+	color s.Color
+	label string
+}
+
 // runStatusStrip is the thin status line above the run output: run state,
 // a hint for the console type and the line count.
 func (a *App) runStatusStrip(running bool, exit int, lines []orbit.RunLine, live bool) {
+	cur, hint := runStatusFor(running, exit, live)
 	ui.Row().
-		Style(s.Height(30), s.Width(s.Fill), s.PaddingLeft(12), s.PaddingRight(10), s.Gap(8), s.Align(s.Center),
+		Style(s.Height(30), s.Width(s.Fill), s.MinWidth(0), s.PaddingLeft(12), s.PaddingRight(10), s.Gap(8), s.Align(s.Center),
 			s.Background(cFrame), s.BorderWidth(0, 0, 1, 0), s.BorderColor(cBorderSubtle)).
 		Children(func() {
-			dot := cSuccess
-			label := "已退出"
-			if running {
-				dot = cWarning
-				label = "运行中"
-			} else if exit != 0 {
-				dot = cDanger
-				label = fmt.Sprintf("退出码 %d", exit)
-			}
 			iconEl("terminal", 13, cTextMuted)
-			ui.Box().Style(s.Width(6), s.Height(6), s.Radius(3), s.Background(dot))
-			ui.Text(label).Style(s.FontSize(11.5), s.FontWeight(s.Medium), s.TextColor(cTextSecond))
-			hint := "右键输出可复制全部文本，或点击工具栏复制按钮"
-			if running && live {
-				hint = "程序正在终端中运行，点击控制台即可直接键入输入"
-			} else if live {
-				hint = "进程已退出，可按 F5 或点击工具栏运行按钮重新运行"
-			} else if running {
-				hint = "程序正在运行，可在下方输入并回车发送到标准输入"
-			}
-			ui.Text(hint).Style(s.FontSize(11), s.TextColor(cTextFaint), s.NoWrap(true), s.Ellipsis("…"))
-			ui.Spacer().Style(s.Grow(1))
+			ui.Box().Style(s.Width(6), s.Height(6), s.Radius(3), s.Shrink(0), s.Background(cur.dot))
+			ui.Text(cur.label).Style(s.FontSize(11.5), s.FontWeight(s.Medium), s.TextColor(cur.color),
+				s.NoWrap(true), s.Shrink(0))
+			ui.Text(hint).Style(s.FontSize(11), s.TextColor(cTextFaint), s.NoWrap(true), s.Ellipsis("…"),
+				s.Grow(1), s.MinWidth(0))
 			if !live {
-				ui.Text(fmt.Sprintf("%d 行", len(lines))).Style(s.FontSize(11), s.TextColor(cTextFaint))
+				ui.Text(fmt.Sprintf("%d 行", len(lines))).Style(s.FontSize(11), s.TextColor(cTextFaint),
+					s.NoWrap(true), s.Shrink(0))
 			}
 		})
+}
+
+// runStatusFor decides the status strip's look and hint for the run state.
+// A running process shows "运行中"; a finished one shows "已退出" or the
+// non-zero exit code in the danger colour. The hint matches the console
+// type: a PTY console is typed into directly, the plain fallback uses the
+// stdin row while running.
+func runStatusFor(running bool, exit int, live bool) (runStatusInfo, string) {
+	st := runStatusInfo{dot: cSuccess, color: cTextSecond, label: "已退出"}
+	hint := "右键输出可复制全部文本，或点击工具栏复制按钮"
+	switch {
+	case running:
+		st.dot, st.label = cWarning, "运行中"
+		if live {
+			hint = "程序正在终端中运行，点击控制台即可键入输入；右键可复制、清屏或重新运行"
+		} else {
+			hint = "程序正在运行，可在下方输入并回车发送到标准输入"
+		}
+	case exit != 0:
+		st.dot, st.color, st.label = cDanger, cDanger, fmt.Sprintf("退出码 %d", exit)
+		if live {
+			hint = "进程已退出，可按 F5 或右键重新运行；右键可复制或清除屏幕"
+		}
+	case live:
+		hint = "进程已退出，可按 F5 或右键重新运行；右键可复制或清除屏幕"
+	}
+	return st, hint
 }
 
 // problemsPanel lists what the analyzers reported for the project.

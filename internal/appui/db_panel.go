@@ -143,12 +143,12 @@ func (a *App) runDBQuery() {
 		return
 	}
 	a.dbBusy.Set(true)
-	go func() {
+	safeGo("appui goroutine", func() {
 		res := orbit.DBRun(req)
 		postUI(func() {
 			r := res
 			a.dbOutput.Set(&r)
 			a.dbBusy.Set(false)
 		})
-	}()
+	})
 }

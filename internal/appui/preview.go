@@ -144,7 +144,7 @@ func (a *App) openPreviewAs(path, kind string) {
 	snap := &previewSnapshot{Path: path, Name: filepath.Base(path), Kind: kind, Loading: true}
 	previewSnap.Set(snap)
 	previewOpen.Set(true)
-	go func() {
+	safeGo("appui goroutine", func() {
 		loaded := loadPreview(path, kind)
 		postUI(func() {
 			cur := previewSnap.Peek()
@@ -153,7 +153,7 @@ func (a *App) openPreviewAs(path, kind string) {
 			}
 			previewSnap.Set(loaded)
 		})
-	}()
+	})
 }
 
 func loadPreview(path, kind string) *previewSnapshot {

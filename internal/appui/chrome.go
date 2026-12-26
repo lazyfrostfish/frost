@@ -120,7 +120,7 @@ func (a *App) titleBar() {
 
 			// project widget
 			ui.Row().
-				Style(s.Height(28), s.Radius(6), s.PaddingX(6), s.Gap(6), s.Align(s.Center), s.Cursor(s.CursorPointer),
+				Style(s.Height(28), s.Radius(6), s.PaddingX(6), s.Gap(6), s.MinWidth(0), s.Align(s.Center), s.Cursor(s.CursorPointer),
 					s.Hover(s.Background(cHover)), uiMotion).
 				Menu(a.projectMenu).
 				Children(func() {
@@ -137,7 +137,8 @@ func (a *App) titleBar() {
 								return p.Name
 							}
 							return ""
-						}).Style(s.FontSize(12.5), s.FontWeight(s.Medium), s.TextColor(cTextStrong))
+						}).Style(s.FontSize(12.5), s.FontWeight(s.Medium), s.TextColor(cTextStrong),
+							s.NoWrap(true), s.Ellipsis("…"), s.MaxWidth(180), s.MinWidth(0))
 						iconEl("chevron-down", 12, cTextMuted)
 					}, func() {
 						ui.Text("Orbit").Style(s.FontSize(12.5), s.FontWeight(s.Medium), s.TextColor(cTextStrong))
@@ -174,7 +175,8 @@ func (a *App) titleBar() {
 								return b
 							}
 							return "版本控制"
-						}).Style(s.FontSize(12), s.TextColor(cTextSecond))
+						}).Style(s.FontSize(12), s.TextColor(cTextSecond),
+							s.NoWrap(true), s.Ellipsis("…"), s.MaxWidth(180), s.MinWidth(0))
 						iconEl("chevron-down", 11, cTextMuted)
 					})
 			})
@@ -222,10 +224,13 @@ func (a *App) runWidget() {
 						return "添加配置"
 					}
 					return cfg
-				}).Style(s.FontSize(12), s.TextColor(cText))
+				}).Style(s.FontSize(12), s.TextColor(cText),
+					s.NoWrap(true), s.Ellipsis("…"), s.MaxWidth(180), s.MinWidth(0)).Tooltip("运行配置")
 				iconEl("chevron-down", 12, cTextMuted)
 			})
 
+		// Running while a process is alive restarts it: the tooltip says so
+		// and the button shows the spinner; stop stays available beside it.
 		iconButtonBase("运行", 28, 28, radiusSM, a.run, func() {
 			ui.Show(func() bool { return a.running.Get() }, func() {
 				iconEl("loader-circle", 15, cSuccess)
@@ -295,11 +300,31 @@ func (a *App) runPresets() []string {
 	return out
 }
 
+// clearRun clears the Run console. A live pseudo-terminal console gets the
+// standard clear-screen sequence so a full-screen program redraws instead of
+// leaving stale cells, and its screen model is rebased to the requested size
+// so the button is never a no-op; the line-buffered fallback simply drops
+// the collected lines.
 func (a *App) clearRun() {
+	if sess := a.currentRunConsole(); sess != nil {
+		sess.mu.Lock()
+		w := sess.widget
+		live := sess.pty != nil
+		sess.mu.Unlock()
+		if w != nil && live {
+			if err := sess.clear(); err != nil {
+				a.errorToast(err)
+				return
+			}
+			a.toast("已清屏")
+			return
+		}
+	}
 	a.runMu.Lock()
 	a.output = nil
 	a.runMu.Unlock()
 	a.runVersion.Update(func(v int) int { return v + 1 })
+	a.toast("已清除输出")
 }
 
 // titleBarRight holds the search and settings buttons of the bar.
@@ -338,12 +363,12 @@ func (a *App) statusBar() {
 			el.Menu(menu)
 		}
 		el.Children(func() {
-			ui.Text(text).Style(s.FontSize(11.5), s.TextColor(cTextSecond))
+			ui.Text(text).Style(s.FontSize(11.5), s.TextColor(cTextSecond), s.NoWrap(true), s.Ellipsis("…"), s.MaxWidth(160))
 		})
 		return el
 	}
 	ui.Row().
-		Style(s.Height(densityStatusHeight), s.Width(s.Fill), s.PaddingLeft(10), s.PaddingRight(6), s.Gap(5), s.Align(s.Center)).
+		Style(s.Height(densityStatusHeight), s.Width(s.Fill), s.MinWidth(0), s.PaddingLeft(10), s.PaddingRight(6), s.Gap(5), s.Align(s.Center)).
 		Children(func() {
 			// project crumb: a plain name with a file open, folder icon otherwise
 			ui.Show(func() bool { return a.activeTabR() == nil }, func() {
@@ -364,7 +389,8 @@ func (a *App) statusBar() {
 								return p.Name
 							}
 							return ""
-						}).Style(s.FontSize(11.5), s.TextColor(cTextSecond))
+						}).Style(s.FontSize(11.5), s.TextColor(cTextSecond),
+							s.NoWrap(true), s.Ellipsis("…"), s.MaxWidth(160), s.MinWidth(0))
 					})
 			})
 			ui.Show(func() bool { return a.activeTabR() != nil }, func() {
@@ -384,7 +410,8 @@ func (a *App) statusBar() {
 								return p.Name
 							}
 							return ""
-						}).Style(s.FontSize(11.5), s.TextColor(cTextSecond))
+						}).Style(s.FontSize(11.5), s.TextColor(cTextSecond),
+							s.NoWrap(true), s.Ellipsis("…"), s.MaxWidth(160), s.MinWidth(0))
 					})
 			})
 
@@ -677,7 +704,8 @@ func (a *App) statusBar() {
 					}).
 					Children(func() {
 						iconEl(chromeIcon("git-branch"), 13, cTextSubtle)
-						ui.Text(func() string { return a.currentBranch() }).Style(s.FontSize(11.5), s.TextColor(cTextSecond))
+						ui.Text(func() string { return a.currentBranch() }).Style(s.FontSize(11.5), s.TextColor(cTextSecond),
+							s.NoWrap(true), s.Ellipsis("…"), s.MaxWidth(140), s.MinWidth(0))
 						ui.Show(func() bool {
 							p := a.project.Get()
 							return p != nil && len(p.Changed) > 0

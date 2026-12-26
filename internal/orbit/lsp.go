@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"orbit/internal/core"
 	"orbit/internal/core/lsp"
 	"orbit/internal/lang"
 )
@@ -133,7 +134,9 @@ type lspPushHandler struct {
 
 func (h lspPushHandler) OnDiagnostics(uri string, _ []lsp.Diagnostic) {
 	if h.svc != nil {
-		h.svc.fireLSPDiag(h.lang, lsp.URIToPath(uri))
+		core.Run("orbit: LSP diagnostics handler", func() {
+			h.svc.fireLSPDiag(h.lang, lsp.URIToPath(uri))
+		})
 	}
 }
 
@@ -141,7 +144,9 @@ func (h lspPushHandler) OnStateChange(old, new lsp.State) {}
 
 func (h lspPushHandler) OnProgress(list []lsp.Progress) {
 	if h.svc != nil {
-		h.svc.fireLSPProgress(h.lang, list)
+		core.Run("orbit: LSP progress handler", func() {
+			h.svc.fireLSPProgress(h.lang, list)
+		})
 	}
 }
 
@@ -158,7 +163,7 @@ func (s *Service) fireLSPDiag(lang, path string) {
 	fn := s.lspDiagFn
 	s.lspDiagMu.RUnlock()
 	if fn != nil {
-		fn(lang, path)
+		core.Run("orbit: LSP diagnostics callback", func() { fn(lang, path) })
 	}
 }
 
@@ -183,7 +188,7 @@ func (s *Service) fireLSPProgress(lang string, list []lsp.Progress) {
 	fn := s.lspProgressFn
 	s.lspProgressMu.Unlock()
 	if fn != nil {
-		fn()
+		core.Run("orbit: LSP progress callback", fn)
 	}
 }
 

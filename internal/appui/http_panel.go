@@ -313,7 +313,7 @@ func (a *App) sendHTTP() {
 	bodyText := a.httpBody.Peek()
 	a.httpBusy.Set(true)
 	httpTab.Set("response")
-	go func() {
+	safeGo("appui goroutine", func() {
 		resp := orbit.HTTPSend(req)
 		postUI(func() {
 			r := resp
@@ -332,7 +332,7 @@ func (a *App) sendHTTP() {
 				return out
 			})
 		})
-	}()
+	})
 }
 
 // openHTTPTool shows the HTTP client bottom panel.

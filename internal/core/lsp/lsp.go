@@ -20,6 +20,7 @@ import (
 	"time"
 	"unicode/utf16"
 
+	"orbit/internal/core"
 	"orbit/internal/lang"
 )
 
@@ -264,7 +265,7 @@ func newServer(root, lang, command string, args []string, timeoutSeconds float64
 		return nil, err
 	}
 	go s.readLoop()
-	go drainStderr(stderr, func(msg string) { s.setError(msg) })
+	core.Go("lsp: stderr drain", func() { drainStderr(stderr, func(msg string) { s.setError(msg) }) })
 
 	if err := s.initialize(); err != nil {
 		_ = s.Stop()
@@ -1184,7 +1185,7 @@ func (s *Server) Stop() error {
 	_ = s.notify("exit", nil)
 
 	done := make(chan struct{})
-	go func() { _ = s.cmd.Wait(); close(done) }()
+	core.Go("lsp: process wait", func() { _ = s.cmd.Wait(); close(done) })
 	select {
 	case <-done:
 	case <-time.After(3 * time.Second):
@@ -1286,6 +1287,11 @@ func (s *Server) writeMessage(kind string, id int64, method string, params any) 
 
 // readLoop parses server frames and dispatches responses / notifications.
 func (s *Server) readLoop() {
+	defer func() {
+		if r := recover(); r != nil {
+			core.LogPanic("lsp: read loop", r)
+		}
+	}()
 	for {
 		data, err := s.stdout.nextFrame()
 		if err != nil {
@@ -1386,6 +1392,11 @@ func (s *Server) failPending(normalEOF bool) {
 // notifyProgress sends the active progress list to a ProgressHandler.
 func (s *Server) notifyProgress(list []Progress) {
 	if h, ok := s.handler.(ProgressHandler); ok {
+		defer func() {
+			if r := recover(); r != nil {
+				core.LogPanic("lsp: progress handler", r)
+			}
+		}()
 		h.OnProgress(list)
 	}
 }
@@ -1418,6 +1429,11 @@ func (s *Server) dispatch(method string, params json.RawMessage) {
 		s.diags[p.URI] = list
 		s.mu.Unlock()
 		if s.handler != nil {
+			defer func() {
+				if r := recover(); r != nil {
+					core.LogPanic("lsp: diagnostics handler", r)
+				}
+			}()
 			s.handler.OnDiagnostics(p.URI, list)
 		}
 	case "window/showMessage":
@@ -1521,6 +1537,11 @@ func (s *Server) setState(n State) {
 	s.state = n
 	s.mu.Unlock()
 	if s.handler != nil && old != n {
+		defer func() {
+			if r := recover(); r != nil {
+				core.LogPanic("lsp: state handler", r)
+			}
+		}()
 		s.handler.OnStateChange(old, n)
 	}
 }

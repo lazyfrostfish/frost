@@ -908,10 +908,10 @@ func (a *App) persistSettings() {
 	if err != nil {
 		return
 	}
-	go func() {
+	safeGo("appui goroutine", func() {
 		_ = os.MkdirAll(filepath.Dir(path), 0o755)
 		_ = os.WriteFile(path, data, 0o644)
-	}()
+	})
 }
 
 // Previous values of the settings whose changes trigger a follow-up action
@@ -1141,7 +1141,7 @@ func (a *App) applySettingsEffect() {
 // the signal effects settle. While it is closed nothing reads the setting
 // signals, so an invisible dialog costs nothing per keystroke.
 func (a *App) settingsEffects() {
-	ui.Effect(func() {
+	safeEffect(func() {
 		if !settingsViewActive.Get() {
 			return
 		}
@@ -1149,7 +1149,7 @@ func (a *App) settingsEffects() {
 	})
 	// Layout changes (split sizes, open tool windows, active tools) are
 	// saved separately and debounced so dragging a splitter stays smooth.
-	ui.Effect(func() {
+	safeEffect(func() {
 		a.leftSize.Get()
 		a.rightSize.Get()
 		a.bottomSize.Get()
@@ -1343,7 +1343,7 @@ func (a *App) refreshDiffBases() {
 		ok   bool
 	}
 	gutter := setGitGutter.Peek()
-	go func() {
+	safeGo("appui goroutine", func() {
 		out := make([]result, 0, len(tabs))
 		for _, t := range tabs {
 			if !gutter || t.large {
@@ -1371,7 +1371,7 @@ func (a *App) refreshDiffBases() {
 				st.Refresh()
 			}
 		})
-	}()
+	})
 }
 
 // tabOpen reports whether t is still one of the open tabs.
@@ -2630,7 +2630,7 @@ var settingsShimmer = ui.NewSignal(0.0)
 // fades to the plain divider in about three quarters of a second. Each
 // step is posted to the UI thread, so opening never waits on it.
 func pulseSettingsShimmer() {
-	go func() {
+	safeGo("appui goroutine", func() {
 		for i := 0; i <= 12; i++ {
 			phase := float32(i) / 12
 			v := (1 - float32(math.Cos(float64(phase)*math.Pi*2))) / 2
@@ -2638,7 +2638,7 @@ func pulseSettingsShimmer() {
 			postUI(func() { settingsShimmer.Set(float64(val)) })
 			time.Sleep(55 * time.Millisecond)
 		}
-	}()
+	})
 }
 
 // settingsPageSkeleton is the placeholder shown in the settings content

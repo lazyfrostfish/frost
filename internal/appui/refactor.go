@@ -154,7 +154,7 @@ func (a *App) applyRename(newName string) {
 		}
 	}
 	a.toast("正在重命名…")
-	go func() {
+	safeGo("appui goroutine", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		edits, err := a.svc.LSPRename(ctx, path, line, col, newName)
@@ -205,7 +205,7 @@ func (a *App) applyRename(newName string) {
 			}
 			a.toast("已重命名 " + newName + "（" + strconv.Itoa(total) + " 处）")
 		})
-	}()
+	})
 }
 
 // formatActiveSync formats the active Go document immediately.
@@ -248,7 +248,7 @@ func (a *App) findReferences() {
 		root = p.Root
 	}
 	a.toast("正在查找引用…")
-	go func() {
+	safeGo("appui goroutine", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		locs, err := a.svc.LSPReferences(ctx, path, line, col, true)
@@ -276,7 +276,7 @@ func (a *App) findReferences() {
 				a.toast("找到 " + strconv.Itoa(len(items)) + " 处引用")
 			}
 		})
-	}()
+	})
 }
 
 // referencesPanel lists the locations of the last Find References.

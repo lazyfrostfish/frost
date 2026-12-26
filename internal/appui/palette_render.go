@@ -474,7 +474,7 @@ func (h *paletteHost) paletteContent(panel ui.Element) {
 		}
 		// Assistive technology reads the item chosen, as the field keeps
 		// the focus: the field's active descendant.
-		ui.Effect(func() {
+		safeEffect(func() {
 			if lr.Selected() {
 				in.ActiveDescendant(lr.Element())
 			}
@@ -528,7 +528,7 @@ func (h *paletteHost) paletteContent(panel ui.Element) {
 	// The field keeps the focus, as a combo box's: the list chooses its
 	// rows without taking it, from a press or by the field's keys.
 	list.KeepFocus()
-	ui.Effect(func() {
+	safeEffect(func() {
 		if chosen.Get() == "" {
 			in.ActiveDescendant(ui.Element{})
 		}
@@ -537,7 +537,7 @@ func (h *paletteHost) paletteContent(panel ui.Element) {
 	ui.Show(func() bool { return len(shown.Get()) == 0 }, func() {
 		ui.Text(empty).Role(ui.RoleStatus).Style(s.Padding(12), s.TextColor(s.Palette.TextMuted))
 	})
-	ui.Effect(func() {
+	safeEffect(func() {
 		items := h.items()
 		q := state.Query.Get()
 		mode := palMode.Get()

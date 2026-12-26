@@ -336,14 +336,14 @@ func gitRunPair(root string, timeout time.Duration, argsA, argsB []string) (stri
 	var aOK, bOK bool
 	var wg sync.WaitGroup
 	wg.Add(2)
-	go func() {
+	core.Go("orbit: git pair A", func() {
 		defer wg.Done()
 		aOut, aOK = gitRunNoCheck(root, timeout, argsA...)
-	}()
-	go func() {
+	})
+	core.Go("orbit: git pair B", func() {
 		defer wg.Done()
 		bOut, bOK = gitRunNoCheck(root, timeout, argsB...)
-	}()
+	})
 	wg.Wait()
 	return aOut, aOK, bOut, bOK
 }

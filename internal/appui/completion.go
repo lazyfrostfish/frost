@@ -175,8 +175,30 @@ func orbitCompletions(panel ui.Element, m *editor.CompletionMenu) {
 	if family == "" {
 		family = fontMono
 	}
+	// cols is how many rows are shown in the popup: it stays short in small
+	// windows instead of running off the bottom.
 	visible := min(len(items), 13)
+	availW, availH := float32(0), float32(0)
+	if c := ui.Current(); c != nil {
+		if sz := c.Size(); sz != nil {
+			availW, availH = sz.Get().Width, sz.Get().Height
+		}
+	}
+	// The documentation pane sits beside the list when the window is wide
+	// enough for both (at least 380 + 332 DIPs); in a narrow window it is
+	// dropped so the popup never runs past the window's edge.
+	showDocs := availW == 0 || availW >= 372+332+24
+	if availH > 0 {
+		maxRows := int((availH - 84) / rowH)
+		if maxRows < 3 {
+			maxRows = 3
+		}
+		if maxRows < visible {
+			visible = maxRows
+		}
+	}
 	listW := float32(372)
+	const docsW = float32(332)
 	contentH := rowH*float32(visible) + 8
 	footerH := float32(27)
 	totalH := contentH + footerH
@@ -189,6 +211,8 @@ func orbitCompletions(panel ui.Element, m *editor.CompletionMenu) {
 	ui.Row().Style(s.Width(s.Fill), s.Align(s.Start)).Children(func() {
 		// Suggestion list + footer.
 		ui.Column().Style(s.Width(listW)).Children(func() {
+			// The list keeps its width and scrolls long source lines
+			// sideways instead of overflowing the popup in narrow windows.
 			ui.ScrollView().
 				Style(s.Width(s.Fill), s.MaxHeight(contentH)).
 				Children(func() {
@@ -207,6 +231,7 @@ func orbitCompletions(panel ui.Element, m *editor.CompletionMenu) {
 										}
 										return s.Of(s.Background(s.Transparent), s.BorderColor(s.Transparent))
 									}),
+									s.Hover(s.Background(cHover)),
 								)
 							row.Children(func() {
 								ui.Show(selected, func() {
@@ -272,12 +297,12 @@ func orbitCompletions(panel ui.Element, m *editor.CompletionMenu) {
 			}
 			it := items[idx]
 			doc := strings.TrimSpace(it.Documentation)
-			if doc == "" {
+			if doc == "" || !showDocs {
 				return
 			}
 			ui.Box().Style(s.Width(1), s.Height(totalH), s.Background(cBorderSubtle))
 			ui.Column().
-				Style(s.Width(332), s.Height(totalH), s.Background(cFrame), s.Overflow(s.Clip)).
+				Style(s.Width(docsW), s.Height(totalH), s.Background(cFrame), s.Overflow(s.Clip)).
 				Children(func() {
 					ui.Column().Style(s.Width(s.Fill), s.Padding(11, 13), s.Gap(9)).Children(func() {
 						ui.Row().Style(s.Width(s.Fill), s.Gap(9), s.Align(s.Center)).Children(func() {
@@ -300,7 +325,7 @@ func orbitCompletions(panel ui.Element, m *editor.CompletionMenu) {
 								})
 								if d := strings.TrimSpace(it.Detail); d != "" {
 									ui.Text(d).Style(s.FontSize(10.5), s.Font(family), s.TextColor(cTextMuted),
-										s.NoWrap(true), s.Ellipsis("…"))
+										s.NoWrap(true), s.Ellipsis("…"), s.Width(s.Fill), s.MinWidth(0))
 								}
 							})
 						})

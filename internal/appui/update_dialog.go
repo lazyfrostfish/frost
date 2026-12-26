@@ -32,7 +32,7 @@ func (a *App) checkForUpdate() {
 	if strings.TrimSpace(v) == "" {
 		v = "1.0.0"
 	}
-	go func() {
+	safeGo("appui goroutine", func() {
 		info, newer, err := orbit.CheckUpdate(context.Background(), v, url)
 		postUI(func() {
 			a.updateBusy.Set(false)
@@ -50,7 +50,7 @@ func (a *App) checkForUpdate() {
 			a.updateStatus.Set("发现新版本 " + info.Version)
 			a.updateOpen.Set(true)
 		})
-	}()
+	})
 }
 
 func (a *App) downloadUpdate() {
@@ -67,7 +67,7 @@ func (a *App) downloadUpdate() {
 		return
 	}
 	dir := filepath.Dir(exe)
-	go func() {
+	safeGo("appui goroutine", func() {
 		path, err := orbit.DownloadUpdate(context.Background(), *info, dir, nil)
 		if err != nil {
 			postUI(func() {
@@ -102,7 +102,7 @@ func (a *App) downloadUpdate() {
 				a.updateStatus.Set("已更新到 " + info.Version + "，重启后生效")
 			}
 		})
-	}()
+	})
 }
 
 // updateDialog shows release notes and the download action.

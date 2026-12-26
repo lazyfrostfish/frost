@@ -697,20 +697,36 @@ func (s *Service) RunFuncInput(ctx context.Context, dir, command string, stdin i
 	}
 	// Kill the process tree on cancellation, not only the cmd.exe/sh wrapper.
 	watchDone := make(chan struct{})
-	go func() {
+	core.Go("orbit: run kill watcher", func() {
 		select {
 		case <-ctx.Done():
 			killProcessTree(cmd)
 		case <-watchDone:
 		}
-	}()
+	})
 	var wg sync.WaitGroup
 	scan := func(stream string, f interface{ Read([]byte) (int, error) }) {
 		defer wg.Done()
+		defer func() {
+			if r := recover(); r != nil {
+				core.LogPanic("orbit: run scan "+stream, r)
+			}
+		}()
 		sc := bufio.NewScanner(f)
 		sc.Buffer(make([]byte, 64*1024), 1024*1024)
 		for sc.Scan() {
-			onLine(RunLine{Stream: stream, Text: sc.Text()})
+			line := sc.Text()
+			func() {
+				if onLine == nil {
+					return
+				}
+				defer func() {
+					if r := recover(); r != nil {
+						core.LogPanic("orbit: run onLine", r)
+					}
+				}()
+				onLine(RunLine{Stream: stream, Text: line})
+			}()
 		}
 	}
 	wg.Add(2)

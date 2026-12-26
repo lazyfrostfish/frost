@@ -71,7 +71,7 @@ func (a *App) openCodeActions() {
 	snap := t.buf.Snapshot()
 	line, col := lspLineCol(snap, t.st.Cursor())
 	path, lang := t.path, t.lang
-	go func() {
+	safeGo("appui goroutine", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		acts, err := a.svc.LSPCodeActions(ctx, path, line, col)
@@ -97,7 +97,7 @@ func (a *App) openCodeActions() {
 			st.Query.Set("")
 			st.Open.Set(true)
 		})
-	}()
+	})
 }
 
 // scheduleWorkspaceSymbols debounces the palette query and refreshes the
@@ -267,7 +267,7 @@ func (a *App) applyCodeAction(act lsp.CodeAction) {
 	}
 	cmd := act.Command.Command
 	args := act.Command.Arguments
-	go func() {
+	safeGo("appui goroutine", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		if err := a.svc.LSPExecuteCommand(ctx, display, cmd, args); err != nil {
@@ -288,5 +288,5 @@ func (a *App) applyCodeAction(act lsp.CodeAction) {
 			}
 			a.toast("已执行: " + act.Title)
 		})
-	}()
+	})
 }

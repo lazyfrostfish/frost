@@ -49,3 +49,14 @@
 - 文件编码真实实现：`internal/textenc` 支持 UTF-8、UTF-8 with BOM、UTF-16 LE/BE、GBK、GB18030、Big5、Shift_JIS、ISO-8859-1、Windows-1252 的检测、解码与保存；打开/保存/重载均保持编码。
 - 非 Windows 终端不再是 stub；`--bench` 使用 4000 行缓冲区；新增编码与 PTY 相关测试。
 - 已清理废弃的 TypeScript/React 原型与构建链：删除 `src/`、`public/`、`index.html`、`package.json`、`package-lock.json`、`tsconfig.json`、`vite.config.ts`、`mygo.config.ts`、`node_modules/` 与旧前端 `dist/` 产物；仓库为纯 Go 项目。
+
+## Phase 8：稳定性、测试与发布（2026-12-27，已完成）
+- [x] panic 恢复与错误日志：运行时关键路径（终端会话/PTY 回调、运行控制台读循环、主题读取）加入 `recover` 保护，错误写入日志而非直接崩溃。
+- [x] 运行控制台 ConPTY 直接交互：运行面板使用真实 ConPTY 伪终端，启动程序后直接键入交互，保留输出滚动与停止。
+- [x] gutter 运行按钮：编辑器行号 gutter 对可执行文件显示 ▶ 运行按钮，按文件类型（Go / Python / Rust / Node / Shell 等）选择运行命令。
+- [x] 启动崩溃修复：`ui.Current` 在无窗口场景（如设置/主题加载或测试）会 panic，改为带 `recover` 的安全读取路径。
+- [x] LSP 启动竞态修复：请求先注册到 pending 再发送（避免响应丢失）、初始化超时提升到 120s、无锁合并并发启动请求。
+- [x] 语言服务设置页重做：左右分栏（语言列表 + 详情）+ 搜索框，可为单个服务器自定义可执行文件与启动参数。
+- [x] 补全弹窗重做：无标题、图标与前缀高亮、右侧文档面板、底部状态栏（匹配数 + 按键提示），LSP 未就绪时使用离线内置候选（109 种语言）。
+- [x] 其他界面：语言服务状态面板仅显示运行中/启动中/失败服务器、底部 LSP 索引进度条、代码补全内联问题诊断气泡、双击 Shift 全局搜索、实时模板 Tab 展开、Ctrl+滚轮缩放、字体选择器、Markdown 预览/分栏/TOC/工具栏、图片/SVG/PDF/二进制预览与内容嗅探、背景图片/玻璃效果、编码设置、Windows 系统集成（HKCU）。
+- [x] CI/发布流程/文档：新增 `docs/TESTING.md`（测试、基准、trace、手动冒烟、CI 说明），更新 README、ROADMAP、.gitignore（忽略临时截图/日志/stackdump 等，保留 `orbit_windows_amd64.syso` 与资源文件）。

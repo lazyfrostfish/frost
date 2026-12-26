@@ -88,7 +88,7 @@ func (a *App) openTelevisionFiles() {
 	a.bottomOpen.Set(true)
 	a.bottomTool.Set("terminal")
 	a.toast("Television 已启动：按 Enter 打开所选文件，Esc 取消")
-	go func() {
+	safeGo("appui goroutine", func() {
 		if sess != nil {
 			<-sess.Done()
 		} else {
@@ -129,5 +129,5 @@ func (a *App) openTelevisionFiles() {
 				a.toast("Television 未返回可打开的文件")
 			}
 		})
-	}()
+	})
 }

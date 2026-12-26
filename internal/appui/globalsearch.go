@@ -91,7 +91,7 @@ func (a *App) mountGlobalSearch() {
 				gsQuery.Set("")
 			}
 		})
-		ui.Effect(func() {
+		safeEffect(func() {
 			q := gsQuery.Get()
 			if globalSearchOpen.Peek() {
 				a.searchQuery.Set(q)

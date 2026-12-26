@@ -104,7 +104,7 @@ func (a *App) startTerminal(shell string) (int, bool) {
 	}
 	termSessions[id] = sess
 	termMu.Unlock()
-	go func() {
+	safeGo("appui goroutine", func() {
 		<-sess.Done()
 		postUI(func() {
 			termMu.Lock()
@@ -114,7 +114,7 @@ func (a *App) startTerminal(shell string) (int, bool) {
 			termMu.Unlock()
 			termPublish()
 		})
-	}()
+	})
 	termPublish()
 	return id, true
 }
@@ -137,7 +137,7 @@ func (a *App) startCommandTerminal(command, title string) (int, bool) {
 	}
 	termSessions[id] = sess
 	termMu.Unlock()
-	go func() {
+	safeGo("appui goroutine", func() {
 		<-sess.Done()
 		postUI(func() {
 			termMu.Lock()
@@ -147,7 +147,7 @@ func (a *App) startCommandTerminal(command, title string) (int, bool) {
 			termMu.Unlock()
 			termPublish()
 		})
-	}()
+	})
 	termPublish()
 	return id, true
 }
@@ -423,6 +423,22 @@ func (a *App) terminalPanel() {
 	})
 }
 
+// termViewKey identifies the visual configuration of a terminal session's
+// widget: theme, console palette, font and size. The widget element is only
+// rebuilt when one of these changes, so a theme switch on an unrelated part
+// of the window does not tear down this pane's element and lose its
+// keyboard focus.
+type termViewKey struct {
+	theme   int
+	console string
+	dark    bool
+	family  string
+	size    float64
+	bg      s.Color
+	fg      s.Color
+	ansi    [16]uint32
+}
+
 // termPaneView renders one shell or the empty-terminal placeholder.
 func (a *App) termPaneView(id int) {
 	sess := termSessionByID(id)
@@ -430,20 +446,30 @@ func (a *App) termPaneView(id int) {
 		a.termEmptyState()
 		return
 	}
-	ui.Dynamic(func() {
-		themeVersion.Get()
+	ui.DynamicOn(func() termViewKey {
 		family := terminalFont()
-		size := float32(setTerminalSize.Get())
-		sub := setTerminalFont.Get()
-		if sub == "" {
-			sub = fontTerm
-		}
+		size := setTerminalSize.Get()
 		fg, ansi := terminalPalette(setConsoleTheme.Get(), isDarkTheme())
-		bg := editorBg()
+		return termViewKey{
+			theme:   themeVersion.Get(),
+			console: setConsoleTheme.Get(),
+			dark:    isDarkTheme(),
+			family:  family,
+			size:    size,
+			bg:      editorBg(),
+			fg:      fg,
+			ansi:    ansi,
+		}
+	}, func(k termViewKey) {
+		family := k.family
+		if family == "" {
+			family = fontTerm
+		}
 		ui.Box().
-			Style(s.Grow(1), s.Width(s.Fill), s.PaddingLeft(10), s.PaddingRight(8), s.PaddingTop(8), s.PaddingBottom(4), s.Background(bg)).
+			Style(s.Grow(1), s.Width(s.Fill), s.PaddingLeft(10), s.PaddingRight(8), s.PaddingTop(8), s.PaddingBottom(4), s.Background(k.bg)).
 			Children(func() {
-				sess.Widget().ViewOnTheme(family, size, bg, fg, ansi).Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill))
+				sess.Widget().ViewOnTheme(family, float32(k.size), k.bg, k.fg, k.ansi).
+					Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill))
 			})
 	})
 }
@@ -516,8 +542,8 @@ func (a *App) termPaneHeader(id int) {
 			s.Align(s.Center), s.Background(cElev)).
 		Children(func() {
 			iconEl("square-terminal", 12, cAccent)
-			ui.Text(termTitle(id)).Style(s.FontSize(11.5), s.FontWeight(s.Medium), s.TextColor(cTextSecond), s.NoWrap(true))
-			ui.Spacer()
+			ui.Text(termTitle(id)).Style(s.FontSize(11.5), s.FontWeight(s.Medium), s.TextColor(cTextSecond),
+				s.NoWrap(true), s.Ellipsis("…"), s.Grow(1), s.MinWidth(0)).Tooltip(termTitle(id))
 			termMiniButton("copy", "复制终端内容", func() { a.copyTerminal(id) })
 			termMiniButton("trash-2", "清空终端", func() { a.clearTerminal(id) })
 			termMiniButton("refresh-cw", "交换分屏窗格", a.swapTermPanes)

@@ -30,10 +30,10 @@ var (
 // lspReload queries the service for the servers' status, in the
 // background, and updates the chip and the panel.
 func (a *App) lspReload() {
-	go func() {
+	safeGo("appui goroutine", func() {
 		list := a.svc.LSPList()
 		postUI(func() { lspServers.Set(list) })
-	}()
+	})
 }
 
 // lspRefreshSoon re-reads the server list after a short delay: servers
@@ -150,17 +150,24 @@ func lspRunningCount(list []orbit.LangServerInfo) int {
 
 // lspPanelBody is the panel the chip opens: one row per server, with its
 // state and a restart button, as the IDE's language-service widget.
+// lspRunningBadgeText is the running-count pill label of the panel header.
+func lspRunningBadgeText(n int) string {
+	return fmt.Sprintf("%d 运行中", n)
+}
+
 func (a *App) lspPanelBody(panel ui.Element) {
-	panel.Style(s.Width(380), s.Background(cPopup), s.BorderWidth(1), s.BorderColor(cBorder),
+	// 380 DIPs is the default width; in a narrow window the panel shrinks to
+	// leave a margin instead of running past the window's edge.
+	panel.Style(s.Width(380), s.MaxWidth(s.Percent(94)), s.Background(cPopup), s.BorderWidth(1), s.BorderColor(cBorder),
 		s.Radius(10), s.Padding(10), s.Gap(8), s.Shadow(popupShadow))
 
-	ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-		ui.Text("语言服务").Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(cTextStrong))
+	ui.Row().Style(s.Width(s.Fill), s.MinWidth(0), s.Gap(8), s.Align(s.Center)).Children(func() {
+		ui.Text("语言服务").Style(s.FontSize(13), s.FontWeight(s.Semibold), s.TextColor(cTextStrong), s.NoWrap(true), s.Shrink(0))
 		ui.Show(func() bool { return lspRunningCount(lspServers.Get()) > 0 }, func() {
 			ui.Row().Style(s.Height(18), s.PaddingX(6), s.Radius(9), s.Gap(4), s.Align(s.Center),
 				s.Background(s.RGBA(87, 170, 90, 0.14))).Children(func() {
 				ui.Box().Style(s.Width(5), s.Height(5), s.Radius(3), s.Background(cSuccess))
-				ui.Text(func() string { return fmt.Sprintf("%d 运行中", lspRunningCount(lspServers.Get())) }).
+				ui.Text(func() string { return lspRunningBadgeText(lspRunningCount(lspServers.Get())) }).
 					Style(s.FontSize(10), s.FontWeight(s.Medium), s.TextColor(cSuccess))
 			})
 		})
@@ -172,7 +179,7 @@ func (a *App) lspPanelBody(panel ui.Element) {
 			return "打开项目后可用"
 		}
 		return "打开代码文件时自动启动对应语言服务"
-	}).Style(s.FontSize(11), s.TextColor(cTextMuted))
+	}).Style(s.FontSize(11), s.TextColor(cTextMuted), s.Width(s.Fill), s.NoWrap(true), s.Ellipsis("…"))
 
 	ui.Dynamic(func() {
 		list := lspServers.Get()
@@ -212,9 +219,9 @@ func (a *App) lspPanelBody(panel ui.Element) {
 
 	ui.Show(func() bool { return len(lspServers.Get()) == 0 }, func() {
 		ui.Column().Style(s.Gap(10), s.Align(s.Center), s.PaddingY(14), s.Width(s.Fill)).Children(func() {
-			ui.Text("没有运行中的语言服务器").Style(s.FontSize(12), s.TextColor(cTextSecond))
+			ui.Text("没有运行中的语言服务器").Style(s.FontSize(12), s.TextColor(cTextSecond), s.NoWrap(true), s.Ellipsis("…"))
 			ui.Text("打开代码文件时会自动启动对应语言服务，或在设置中安装语言服务器").
-				Style(s.FontSize(11), s.TextColor(cTextMuted))
+				Style(s.FontSize(11), s.TextColor(cTextMuted), s.Width(s.Fill), s.TextAlign(s.Center), s.MaxLines(2), s.Ellipsis("…"))
 			primaryButton("打开语言服务设置", func() {
 				lspOpen.Set(false)
 				a.openSettings("servers")
@@ -226,10 +233,10 @@ func (a *App) lspPanelBody(panel ui.Element) {
 // lspRow is one server of the panel: its dot, name, state and buttons.
 func (a *App) lspRow(info orbit.LangServerInfo) {
 	ui.Row().
-		Style(s.Width(s.Fill), s.Height(40), s.Radius(7), s.PaddingX(8), s.Gap(8), s.Align(s.Center),
+		Style(s.Width(s.Fill), s.MinWidth(0), s.Height(40), s.Radius(7), s.PaddingX(8), s.Gap(8), s.Align(s.Center),
 			s.Background(cIsland)).
 		Children(func() {
-			ui.Box().Style(s.Width(8), s.Height(8), s.Radius(4), s.Background(lspStateColor(info.State)))
+			ui.Box().Style(s.Width(8), s.Height(8), s.Radius(4), s.Shrink(0), s.Background(lspStateColor(info.State)))
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 				ui.Row().Style(s.Width(s.Fill), s.MinWidth(0), s.Gap(6), s.Align(s.Center)).Children(func() {
 					name := info.Name
@@ -241,17 +248,18 @@ func (a *App) lspRow(info orbit.LangServerInfo) {
 						Tooltip(name)
 					if v := strings.TrimSpace(info.Version); v != "" {
 						ui.Text(v).Style(s.FontSize(10.5), s.TextColor(cTextMuted), s.NoWrap(true),
-							s.Shrink(0), s.MaxWidth(72)).Tooltip(v)
+							s.Ellipsis("…"), s.Shrink(0), s.MaxWidth(72)).Tooltip(v)
 					}
 				})
 				ui.Row().Style(s.Width(s.Fill), s.MinWidth(0), s.Gap(5), s.Align(s.Center)).Children(func() {
-					ui.Text(lspStateLabel(info.State)).Style(s.FontSize(11), s.TextColor(cTextSecond), s.NoWrap(true))
+					ui.Text(lspStateLabel(info.State)).Style(s.FontSize(11), s.TextColor(cTextSecond), s.NoWrap(true), s.Shrink(0))
 					ui.Text("· "+lspDisplayName(info.Language)).
-						Style(s.FontSize(11), s.TextColor(cTextFaint), s.NoWrap(true))
+						Style(s.FontSize(11), s.TextColor(cTextFaint), s.NoWrap(true), s.Ellipsis("…"),
+							s.Grow(1), s.MinWidth(0), s.Shrink(1))
 					ui.Show(func() bool { return info.State == "error" && info.Error != "" }, func() {
 						ui.Text(info.Error).
 							Style(s.FontSize(11), s.TextColor(cDanger), s.NoWrap(true), s.Ellipsis("…"),
-								s.Grow(1), s.MinWidth(0)).
+								s.Grow(1), s.MinWidth(0), s.Shrink(1)).
 							Tooltip(info.Error)
 					})
 				})
@@ -264,9 +272,11 @@ func (a *App) lspRow(info orbit.LangServerInfo) {
 			})
 			ui.Show(func() bool { return info.State == "stopped" || info.State == "error" || info.State == "" }, func() {
 				ui.Row().
-					Style(s.Gap(4), s.Padding(0, 8), s.Height(24), s.Radius(5), s.Align(s.Center),
+					Style(s.Gap(4), s.Padding(0, 8), s.Height(24), s.Radius(5), s.Align(s.Center), s.Shrink(0),
 						s.Background(cHover), s.Cursor(s.CursorPointer),
-						s.Hover(s.Background(cHoverStrong))).
+						s.Hover(s.Background(cHoverStrong)),
+						s.Disabled(s.Opacity(0.45), s.Cursor(s.CursorDefault))).
+					Disabled(func() bool { return lspBusy.Get() }).
 					OnClick(func() {
 						if !lspBusy.Get() {
 							a.lspServe(info.Language, true)
@@ -274,7 +284,7 @@ func (a *App) lspRow(info orbit.LangServerInfo) {
 					}).
 					Children(func() {
 						iconEl("play", 11, cTextSecond)
-						ui.Text("启动").Style(s.FontSize(11), s.TextColor(cTextSecond))
+						ui.Text("启动").Style(s.FontSize(11), s.TextColor(cTextSecond), s.NoWrap(true))
 					})
 			})
 			lspIconBtn("settings", "语言服务设置", func() { a.openSettings("servers") })
@@ -291,7 +301,7 @@ func (a *App) lspServe(lang string, start bool) {
 	}
 	lspBusy.Set(true)
 	lspMu.Unlock()
-	go func() {
+	safeGo("appui goroutine", func() {
 		ctx := context.Background()
 		if start {
 			_, _ = a.svc.LSPStop(ctx, lang)
@@ -316,7 +326,7 @@ func (a *App) lspServe(lang string, start bool) {
 			lspServers.Set(list)
 			lspBusy.Set(false)
 		})
-	}()
+	})
 }
 
 // lspIconBtn is a small flat icon button of the panel's rows.

@@ -48,17 +48,33 @@ func StartPTY(command string, dir string, cols, rows int, env []string, onData f
 
 func (p *PTY) readLoop(onData func([]byte)) {
 	defer close(p.done)
+	defer func() {
+		if r := recover(); r != nil {
+			LogPanic("core: PTY read loop", r)
+		}
+	}()
+	emit := func(b []byte) {
+		if onData == nil {
+			return
+		}
+		defer func() {
+			if r := recover(); r != nil {
+				LogPanic("core: PTY onData", r)
+			}
+		}()
+		onData(b)
+	}
 	buf := make([]byte, 32*1024)
 	for {
 		n, err := p.c.Read(buf)
 		if n > 0 {
 			chunk := make([]byte, n)
 			copy(chunk, buf[:n])
-			onData(chunk)
+			emit(chunk)
 		}
 		if err != nil {
 			if err != io.EOF && err != io.ErrClosedPipe {
-				onData([]byte("\r\n[终端会话已结束]\r\n"))
+				emit([]byte("\r\n[终端会话已结束]\r\n"))
 			}
 			return
 		}

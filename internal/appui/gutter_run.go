@@ -249,6 +249,57 @@ func runGutterMarksFor(t *tab, projectRoot string) []editor.GutterMark {
 	return nil
 }
 
+// runGlyphGeometry computes the run glyph's paint box inside the editor's
+// content box r: a triangle h high (w wide, about 0.82*h) at the left of the
+// gutter, vertically centred on the first row. top is the row's top in
+// editor-local coordinates (the scroll offset is applied), lh the actual
+// row height, visible reports whether the glyph's row intersects r.
+func runGlyphGeometry(r ui.Rect, scrollY float64, lh, gutterW float32) (x, y, w, h, top float32, visible bool) {
+	if lh < 14 {
+		lh = 14
+	}
+	h = lh * 0.52
+	if h < 9 {
+		h = 9
+	}
+	if h > 14 {
+		h = 14
+	}
+	w = h * 0.82
+	x = r.X + 4
+	top = r.Y + float32(-scrollY)
+	y = top + (lh-h)/2
+	visible = gutterW > 0 && y+lh >= r.Y && y <= r.Y+r.H
+	return
+}
+
+// runGlyphLineHeight returns the actual row height of a tab's editor in DIPs:
+// the font size times the line height set in Orbit, or 15 * 1.6 when the
+// state has no font yet. The paint overlay and the click target share it so
+// a click lands on the triangle at every zoom level.
+func runGlyphLineHeight(t *tab) float32 {
+	if t == nil || t.st == nil {
+		return 15 * 1.6
+	}
+	size := t.st.Font.Size
+	if size <= 0 {
+		size = float32(setFontSize.Peek())
+	}
+	mult := t.st.LineHeight
+	if mult <= 0 {
+		m := float32(setLineHeight.Peek())
+		if m <= 0 {
+			m = 1.6
+		}
+		mult = m
+	}
+	lh := size * mult
+	if lh < 14 {
+		lh = 14
+	}
+	return lh
+}
+
 // runGlyphOverlay paints a small green play triangle in the gutter of line
 // 0 when the file is directly runnable. It returns true when the glyph is
 // shown. The triangle is drawn in the editor's content box: x in [3, 3+w],
@@ -260,30 +311,15 @@ func runGlyphOverlay(p *ui.Painter, r ui.Rect, t *tab, projectRoot string) bool 
 	if _, _, ok := fileRunEntry(t, projectRoot); !ok {
 		return false
 	}
-	if t.st.GutterWidth() <= 0 {
+	gw := t.st.GutterWidth()
+	if gw <= 0 {
 		return false
 	}
-	top := r.Y + float32(-t.st.ScrollY())
-	lh := float32(20)
-	if f := t.st.Font.Size; f > 0 {
-		lh = f * float32(setLineHeight.Peek())
-	}
-	if lh < 14 {
-		lh = 14
-	}
-	h := lh * 0.52
-	if h < 9 {
-		h = 9
-	}
-	if h > 14 {
-		h = 14
-	}
-	x := r.X + 4
-	y := top + (lh-h)/2
-	if y+lh < r.Y || y > r.Y+r.H {
+	lh := runGlyphLineHeight(t)
+	x, y, w, h, _, visible := runGlyphGeometry(r, t.st.ScrollY(), lh, gw)
+	if !visible {
 		return true
 	}
-	w := h * 0.82
 	var path ui.Path
 	path.MoveTo(x, y).LineTo(x+w, y+h/2).LineTo(x, y+h).Close()
 	p.FillPath(&path, cSuccess)
@@ -292,7 +328,9 @@ func runGlyphOverlay(p *ui.Painter, r ui.Rect, t *tab, projectRoot string) bool 
 
 // runGlyphHit reports whether an editor-local pointer press (ev.X/ev.Y are
 // DIPs from the top-left corner of the editor element) landed on the run
-// glyph painted in the gutter of line 0.
+// glyph painted in the gutter of line 0. It uses the same row geometry as
+// runGlyphOverlay, so the click target follows scrolling, font size and line
+// height.
 func runGlyphHit(ev editor.InputEvent, t *tab) bool {
 	if t == nil || t.st == nil || ev.Button != 0 || ev.Clicks > 1 {
 		return false
@@ -300,22 +338,21 @@ func runGlyphHit(ev editor.InputEvent, t *tab) bool {
 	if ev.X < 0 || ev.Y < 0 {
 		return false
 	}
-	// The glyph is drawn at X = 3, size ≈ 0.45 * lineHeight, on the first
-	// row (line 0) which starts at the top of the view (scrollY may hide
-	// it). Use a generous click rect so the small dot is easy to hit.
-	lh := float32(20)
-	if t.st.LineHeight > 0 {
-		lh = t.st.LineHeight * float32(setFontSize.Peek())
-		if lh < 12 {
-			lh = 12
+	lh := runGlyphLineHeight(t)
+	gw := t.st.GutterWidth()
+	_, _, w, _, top, _ := runGlyphGeometry(ui.Rect{}, t.st.ScrollY(), lh, gw)
+	// A generous hit rect around the triangle, clamped to the gutter so a
+	// click in the text area never runs the file.
+	hitX0 := float32(4) - 2
+	hitX1 := float32(4) + w + 4
+	if gw > 0 {
+		if lim := gw + 4; lim < hitX1 {
+			hitX1 = lim
 		}
 	}
-	top := float32(-t.st.ScrollY())
-	hitW := float32(26)
-	if gw := t.st.GutterWidth(); gw > 0 && gw+8 < hitW {
-		hitW = gw + 8
-	}
-	return ev.X <= hitW && ev.Y >= top-2 && ev.Y <= top+lh+2
+	// Line 0 starts at -scrollY; use the row's full height (not the
+	// triangle's), padded a couple of DIPs for easy clicking.
+	return ev.X >= hitX0 && ev.X <= hitX1 && ev.Y >= top-2 && ev.Y <= top+lh+2
 }
 
 // runGutterHandler intercepts clicks on the run glyph before the editor's

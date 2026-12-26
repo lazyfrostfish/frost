@@ -194,7 +194,7 @@ func (a *App) requestSignature(t *tab) {
 	t.sigSeq++
 	id := t.sigSeq
 	path := t.path
-	go func() {
+	safeGo("appui goroutine", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
 		sh, err := a.svc.LSPSignatureHelp(ctx, path, line, col)
@@ -212,7 +212,7 @@ func (a *App) requestSignature(t *tab) {
 			cur := t.st.Cursor()
 			t.st.ShowHover(cur, cur, txt, nil)
 		})
-	}()
+	})
 }
 
 func formatSignatureHelp(sh *lsp.SignatureHelp) string {
@@ -279,7 +279,7 @@ func (a *App) fetchInlayHints(t *tab, text string, version uint64) {
 	endLine := strings.Count(text, "\n") + 1
 	endCol := ui.UTF16Len(text[lastLineStart:]) + 1
 	path := t.path
-	go func() {
+	safeGo("appui goroutine", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 		defer cancel()
 		hints, err := a.svc.LSPInlayHints(ctx, path, 1, 1, endLine, endCol)
@@ -319,7 +319,7 @@ func (a *App) fetchInlayHints(t *tab, text string, version uint64) {
 			}
 			t.st.SetInlays(inlays)
 		})
-	}()
+	})
 }
 
 // lspOffsetInText converts a 1-based LSP line and UTF-16 column to a byte

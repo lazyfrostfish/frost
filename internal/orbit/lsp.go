@@ -843,7 +843,9 @@ type LSPToolInfo struct {
 	Name        string   `json:"name"`
 	DisplayName string   `json:"displayName,omitempty"`
 	InstallCmd  string   `json:"installCmd"`
+	InstallKind string   `json:"installKind,omitempty"` // command | release | manual
 	InstallHint string   `json:"installHint,omitempty"`
+	InstallURL  string   `json:"installUrl,omitempty"`
 	Installed   bool     `json:"installed"`
 	Path        string   `json:"path,omitempty"`
 	Version     string   `json:"version,omitempty"`
@@ -853,6 +855,47 @@ type LSPToolInfo struct {
 // LSPToolLabel returns the display name of a language-server language key.
 func LSPToolLabel(langID string) string {
 	return lang.Label(langID)
+}
+
+// firstInstallURL extracts the first http(s) link from an install hint.
+func firstInstallURL(s string) string {
+	for _, field := range strings.Fields(s) {
+		start := strings.Index(field, "http://")
+		if start < 0 {
+			start = strings.Index(field, "https://")
+		}
+		if start < 0 {
+			continue
+		}
+		u := field[start:]
+		u = strings.TrimRight(u, ").,;，。；）]}>\"'")
+		if u != "" {
+			return u
+		}
+	}
+	return ""
+}
+
+// classifyInstall sets InstallKind/InstallURL of info from its command and
+// the embedded server entries.
+func classifyInstall(info *LSPToolInfo, langID string) {
+	info.InstallKind = "manual"
+	if info.InstallCmd != "" {
+		info.InstallKind = "command"
+	} else if _, ok := lsp.ReleaseInstallForLang(langID); ok {
+		info.InstallKind = "release"
+	}
+	if info.InstallURL == "" {
+		info.InstallURL = firstInstallURL(info.InstallHint)
+	}
+	if info.InstallURL == "" {
+		for _, e := range lang.ServerCommandsFor(langID) {
+			if u := firstInstallURL(e.Install); u != "" {
+				info.InstallURL = u
+				break
+			}
+		}
+	}
 }
 
 func lspToolInfo(langID string) LSPToolInfo {
@@ -873,7 +916,7 @@ func lspToolInfo(langID string) LSPToolInfo {
 	// list fallback servers (for example pyright when basedpyright is absent)
 	// and NewServer launches the first one found on PATH.
 	for _, e := range entries {
-		if p, err := exec.LookPath(e.Command); err == nil {
+		if p, err := lsp.LookPath(e.Command); err == nil {
 			info.Installed = true
 			info.Path = p
 			info.Name = e.Command
@@ -881,6 +924,7 @@ func lspToolInfo(langID string) LSPToolInfo {
 			break
 		}
 	}
+	classifyInstall(&info, langID)
 	return info
 }
 
@@ -892,7 +936,7 @@ func lspServerPaths() map[string]string {
 		if _, ok := out[e.Command]; ok {
 			continue
 		}
-		if p, err := exec.LookPath(e.Command); err == nil {
+		if p, err := lsp.LookPath(e.Command); err == nil {
 			out[e.Command] = p
 		}
 	}
@@ -978,6 +1022,7 @@ func (s *Service) LSPToolCatalog() []LSPToolInfo {
 				break
 			}
 		}
+		classifyInstall(&info, id)
 		out = append(out, info)
 	}
 	_ = catalog
@@ -994,7 +1039,23 @@ func (s *Service) LSPInstall(ctx context.Context, langName string) (LSPToolInfo,
 	}
 	cmdLine := lsp.InstallCommand(key)
 	if cmdLine == "" {
-		return lspToolInfo(key), fmt.Errorf("暂不支持 %s 的语言服务", langName)
+		// No package-manager command: try the built-in GitHub release
+		// installer (phoxite, clangd, java-analyzer, zls, ols, elixir-ls,
+		// helm_ls, lemminx).
+		if _, ok := lsp.ReleaseInstallForLang(key); ok {
+			_, err := lsp.InstallRelease(ctx, key)
+			info := lspToolInfo(key)
+			if err != nil {
+				return info, err
+			}
+			return info, nil
+		}
+		info := lspToolInfo(key)
+		hint := strings.TrimSpace(info.InstallHint)
+		if hint == "" {
+			hint = "该语言服务器需要在系统中手动安装并加入 PATH"
+		}
+		return info, fmt.Errorf("暂不支持自动安装 %s 的语言服务，请手动安装：%s", lspDisplayNameFor(key), hint)
 	}
 	var cmd *exec.Cmd
 	if runtime.GOOS == "windows" {

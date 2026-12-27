@@ -300,7 +300,7 @@ func TestRunGlyphHitEdgeCases(t *testing.T) {
 	// Solid hit and boundary follow the shared glyph geometry: the hit rect is
 	// [hitX0, hitX1] x [top-2, top+lh+2], clamped to the gutter when set.
 	lh := runGlyphLineHeight(tb)
-	_, _, w, _, top, _ := runGlyphGeometry(ui.Rect{}, tb.st.ScrollY(), lh, tb.st.GutterWidth())
+	_, _, w, _, top, _ := runGlyphGeometry(ui.Rect{}, 0, tb.st.ScrollY(), lh, tb.st.GutterWidth())
 	hitX0 := float32(2)
 	hitX1 := float32(4) + w + 4
 	if gw := tb.st.GutterWidth(); gw > 0 {

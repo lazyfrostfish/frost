@@ -229,8 +229,20 @@ func newServer(root, lang, command string, args []string, timeoutSeconds float64
 	} else if len(args) > 0 {
 		spec.Args = args
 	}
-	cmd := exec.Command(spec.Name, spec.Args...)
+	execName := spec.Name
+	if p, lerr := LookPath(spec.Name); lerr == nil {
+		execName = p
+	}
+	execArgs := spec.Args
+	if low := strings.ToLower(execName); strings.HasSuffix(low, ".cmd") || strings.HasSuffix(low, ".bat") {
+		// Batch shims (for example the elixir-ls launcher) must run through
+		// cmd.exe on Windows.
+		execArgs = append([]string{"/C", execName}, execArgs...)
+		execName = "cmd.exe"
+	}
+	cmd := exec.Command(execName, execArgs...)
 	cmd.Dir = root
+	cmd.Env = envWithTools()
 	hideConsole(cmd)
 
 	stdin, err := cmd.StdinPipe()
@@ -291,7 +303,7 @@ func serverSpecFor(langID string) (serverSpec, error) {
 		return serverSpec{}, fmt.Errorf("no language server configured for %q", langID)
 	}
 	for _, e := range entries {
-		if _, err := exec.LookPath(e.Command); err == nil {
+		if _, err := LookPath(e.Command); err == nil {
 			return serverSpec{Name: e.Command, Args: e.Args, Install: e.Install}, nil
 		}
 	}

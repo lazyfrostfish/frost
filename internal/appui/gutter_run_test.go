@@ -80,7 +80,7 @@ func TestRunGlyphGeometryCentresOnFirstRow(t *testing.T) {
 	r := ui.Rect{X: 0, Y: 0, W: 400, H: 300}
 	// 13px font at line height 1.6 = 20.8 DIPs.
 	lh := float32(13 * 1.6)
-	x, y, w, h, top, visible := runGlyphGeometry(r, 0, lh, 40)
+	x, y, w, h, top, visible := runGlyphGeometry(r, 0, 0, lh, 40)
 	if !visible {
 		t.Fatal("glyph should be visible at scroll 0")
 	}
@@ -104,7 +104,7 @@ func TestRunGlyphGeometryCentresOnFirstRow(t *testing.T) {
 
 func TestRunGlyphGeometryHidesWhenScrolledAway(t *testing.T) {
 	r := ui.Rect{X: 0, Y: 0, W: 400, H: 300}
-	_, _, _, _, top, visible := runGlyphGeometry(r, 500, 20, 40)
+	_, _, _, _, top, visible := runGlyphGeometry(r, 0, 500, 20, 40)
 	if visible {
 		t.Fatal("glyph should be hidden once line 0 scrolled far above")
 	}
@@ -115,8 +115,8 @@ func TestRunGlyphGeometryHidesWhenScrolledAway(t *testing.T) {
 
 func TestRunGlyphGeometryFollowsFontSize(t *testing.T) {
 	r := ui.Rect{X: 0, Y: 0, W: 400, H: 300}
-	_, _, wSmall, _, _, _ := runGlyphGeometry(r, 0, 14, 40)
-	_, _, wLarge, _, _, _ := runGlyphGeometry(r, 0, 32, 40)
+	_, _, wSmall, _, _, _ := runGlyphGeometry(r, 0, 0, 14, 40)
+	_, _, wLarge, _, _, _ := runGlyphGeometry(r, 0, 0, 32, 40)
 	if wLarge <= wSmall {
 		t.Fatalf("larger font should make a larger glyph: small=%v large=%v", wSmall, wLarge)
 	}
@@ -157,6 +157,51 @@ func TestRunGlyphHitFollowsScroll(t *testing.T) {
 	// A click in the text area never runs the file.
 	if runGlyphHit(editor.InputEvent{Kind: editor.InputPointerDown, X: 60, Y: lh / 2}, tb) {
 		t.Fatal("text area click must not hit the run glyph")
+	}
+}
+
+func TestRunGutterLineFindsMain(t *testing.T) {
+	cases := []struct {
+		name string
+		src  string
+		want int
+	}{
+		{"main.go", "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(1)\n}\n", 4},
+		{"main.go", "package main\n\n// func main() {}\nfunc main() {}\n", 3},
+		{"app.py", "import sys\n\ndef helper():\n    pass\n\ndef main():\n    pass\n\nif __name__ == \"__main__\":\n    main()\n", 8},
+		{"app.py", "def helper():\n    pass\n\ndef main():\n    pass\n", 3},
+		{"main.rs", "use std::io;\n\nfn main() {\n}\n", 2},
+		{"Main.java", "class Main {\n  public static void main(String[] args) {\n  }\n}\n", 1},
+		{"main.c", "int add(int a, int b);\n\nint main(void) {\n  return 0;\n}\n", 2},
+		{"tool.py", "print(1)\n", 0}, // top-level script: glyph stays on line 0
+	}
+	for _, tc := range cases {
+		tb := &tab{name: tc.name, buf: editor.NewBuffer(tc.src)}
+		if got := runGutterLine(tb); got != tc.want {
+			t.Errorf("%s: runGutterLine = %d, want %d", tc.name, got, tc.want)
+		}
+	}
+	if got := runGutterLine(nil); got != 0 {
+		t.Errorf("nil tab = %d, want 0", got)
+	}
+}
+
+func TestRunGlyphHitFollowsMainLine(t *testing.T) {
+	src := "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"hi\")\n}\n"
+	st := &editor.State{Buffer: editor.NewBuffer(src), Font: editor.Font{Size: 16}, LineHeight: 1.8}
+	tb := &tab{name: "main.go", buf: editor.NewBuffer(src), st: st}
+	lh := runGlyphLineHeight(tb)
+	mainTop := float32(st.LineTop(4))
+	if mainTop <= 0 {
+		t.Skip("LineTop unavailable without a laid-out editor")
+	}
+	// Line 0 has no glyph now: clicking it must not trigger the run glyph.
+	if runGlyphHit(editor.InputEvent{Kind: editor.InputPointerDown, X: 8, Y: 4}, tb) {
+		t.Fatal("line 0 should not hit when main is on line 4")
+	}
+	// The row of func main() is the hit target.
+	if !runGlyphHit(editor.InputEvent{Kind: editor.InputPointerDown, X: 8, Y: mainTop + lh/2}, tb) {
+		t.Fatalf("main line (top=%v lh=%v) should be hit", mainTop, lh)
 	}
 }
 

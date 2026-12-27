@@ -2,10 +2,12 @@ package appui
 
 import (
 	"os/exec"
+	"runtime"
 	"sort"
 	"strings"
 	"unicode"
 
+	"orbit/internal/core/lsp"
 	"orbit/internal/lang"
 	"orbit/internal/orbit"
 
@@ -52,52 +54,56 @@ func lspOverridesCopy() map[string]lspServerOverride {
 }
 
 // parseArgsString splits a command-line argument string, honouring single
-// and double quotes and backslash escapes.
+// and double quotes. Outside quotes a backslash only escapes whitespace and
+// quote characters (so Windows paths like C:\tools\server.exe keep their
+// backslashes); inside double quotes it escapes only \" and \\.
 func parseArgsString(s string) []string {
 	var out []string
 	var b strings.Builder
 	var quote rune
 	inToken := false
-	escaped := false
-	for _, r := range s {
-		if escaped {
-			b.WriteRune(r)
-			inToken = true
-			escaped = false
-			continue
+	rs := []rune(s)
+	flush := func() {
+		if inToken {
+			out = append(out, b.String())
+			b.Reset()
+			inToken = false
 		}
-		if r == '\\' && quote != '\'' {
-			escaped = true
-			continue
-		}
+	}
+	for i := 0; i < len(rs); i++ {
+		r := rs[i]
 		if quote != 0 {
 			if r == quote {
 				quote = 0
-			} else {
-				b.WriteRune(r)
+				inToken = true
+				continue
 			}
+			if quote == '"' && r == '\\' && i+1 < len(rs) && (rs[i+1] == '"' || rs[i+1] == '\\') {
+				b.WriteRune(rs[i+1])
+				i++
+				inToken = true
+				continue
+			}
+			b.WriteRune(r)
 			inToken = true
 			continue
 		}
-		if r == '"' || r == '\'' {
+		switch {
+		case r == '"' || r == '\'':
 			quote = r
 			inToken = true
-			continue
+		case r == '\\' && i+1 < len(rs) && (unicode.IsSpace(rs[i+1]) || rs[i+1] == '"' || rs[i+1] == '\'' || rs[i+1] == '\\'):
+			b.WriteRune(rs[i+1])
+			i++
+			inToken = true
+		case unicode.IsSpace(r):
+			flush()
+		default:
+			b.WriteRune(r)
+			inToken = true
 		}
-		if unicode.IsSpace(r) {
-			if inToken {
-				out = append(out, b.String())
-				b.Reset()
-				inToken = false
-			}
-			continue
-		}
-		b.WriteRune(r)
-		inToken = true
 	}
-	if inToken {
-		out = append(out, b.String())
-	}
+	flush()
 	return out
 }
 
@@ -135,9 +141,15 @@ func (a *App) saveLSPOverride(id string) {
 	a.restartLSPForLang(id)
 	if cmd == "" && rawArgs == "" {
 		a.toast("已恢复默认语言服务器配置")
-	} else {
-		a.toast("已保存自定义配置：" + lang.Label(id))
+		return
 	}
+	if cmd != "" {
+		if _, err := lsp.LookPath(cmd); err != nil {
+			a.toast("已保存自定义配置（未找到可执行文件：" + cmd + "）")
+			return
+		}
+	}
+	a.toast("已保存自定义配置：" + lang.Label(id))
 }
 
 func (a *App) resetLSPOverride(id string) {
@@ -231,10 +243,10 @@ func (a *App) lspSettingsView() {
 				sel = infos[0]
 			}
 
-			ui.Row().Style(s.Width(s.Fill), s.Height(500), s.Gap(12), s.Align(s.Start)).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Start)).Children(func() {
 				// Left: searchable language list.
 				ui.Column().
-					Style(s.Width(252), s.Height(s.Fill), s.Radius(10), s.Background(cElev), s.BorderWidth(1),
+					Style(s.Width(252), s.Height(560), s.Radius(10), s.Background(cElev), s.BorderWidth(1),
 						s.BorderColor(cBorder), s.Overflow(s.Clip)).
 					Children(func() {
 						ui.Row().Style(s.Height(38), s.Width(s.Fill), s.PaddingLeft(9), s.PaddingRight(7), s.Gap(6), s.Align(s.Center),
@@ -322,9 +334,12 @@ func (a *App) lspSettingsView() {
 						})
 					})
 
-				// Right: selected language details and custom config.
+				// Right: selected language details and custom config. The
+				// column grows with its content and the outer page scrolls,
+				// so the custom launch fields and Save button are never
+				// trapped below a nested scroll viewport.
 				ui.Column().
-					Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Radius(10), s.Background(cElev), s.BorderWidth(1),
+					Style(s.Grow(1), s.MinWidth(0), s.Radius(10), s.Background(cElev), s.BorderWidth(1),
 						s.BorderColor(cBorder), s.Overflow(s.Clip)).
 					Children(func() {
 						if len(infos) == 0 {
@@ -363,10 +378,16 @@ func (a *App) lspSettingsView() {
 								ui.Text("正在安装 "+lang.Label(running)+" 语言服务器…").
 									Style(s.FontSize(12.5), s.FontWeight(s.Medium), s.TextColor(cTextStrong))
 							})
-							if info, ok := langServerInfo(running); ok && info.InstallCmd != "" {
-								ui.Text(info.InstallCmd).
-									Style(s.FontSize(11), s.TextColor(cTextMuted), s.Font(fontMono),
-										s.NoWrap(true), s.Ellipsis("…")).Tooltip(info.InstallCmd)
+							if info, ok := langServerInfo(running); ok {
+								line := info.InstallCmd
+								if line == "" && lspInstallKind(info) == "release" {
+									line = "从 GitHub Release 自动下载并安装到 " + lsp.ToolsBinDir()
+								}
+								if line != "" {
+									ui.Text(line).
+										Style(s.FontSize(11), s.TextColor(cTextMuted), s.Font(fontMono),
+											s.NoWrap(true), s.Ellipsis("…")).Tooltip(line)
+								}
 							}
 							ui.Text("首次安装可能需要下载依赖，请保持网络连接；完成后这里会自动更新状态。").
 								Style(s.FontSize(11.5), s.TextColor(cTextFaint))
@@ -393,13 +414,45 @@ func (a *App) lspSettingsView() {
 }
 
 // lspToolInstalled reports whether a language's preferred server (or its
-// custom override command) is available on PATH.
+// custom override command) is available on PATH or in Orbit's private tools
+// directory.
 func lspToolInstalled(info orbit.LSPToolInfo, ov lspServerOverride) bool {
 	if cmd := strings.TrimSpace(ov.Command); cmd != "" {
-		_, err := exec.LookPath(cmd)
+		_, err := lsp.LookPath(cmd)
 		return err == nil
 	}
 	return info.Installed
+}
+
+// openInstallURL opens an external download/documentation page in the
+// system browser.
+func openInstallURL(url string) {
+	if strings.TrimSpace(url) == "" {
+		return
+	}
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "windows":
+		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+	case "darwin":
+		cmd = exec.Command("open", url)
+	default:
+		cmd = exec.Command("xdg-open", url)
+	}
+	_ = cmd.Start()
+}
+
+// lspInstallKind returns the install mode of a language server:
+// "command" (package manager), "release" (GitHub release download) or
+// "manual" (show the embedded install hint).
+func lspInstallKind(info orbit.LSPToolInfo) string {
+	if info.InstallKind != "" {
+		return info.InstallKind
+	}
+	if info.InstallCmd != "" {
+		return "command"
+	}
+	return "manual"
 }
 
 // lspSettingsDetail renders the right-hand panel for one selected language.
@@ -415,147 +468,142 @@ func (a *App) lspSettingsDetail(info orbit.LSPToolInfo, ov lspServerOverride) {
 	displayName := info.Name
 	if cmd != "" {
 		displayName = cmd
-		if p, err := exec.LookPath(cmd); err == nil {
+		if p, err := lsp.LookPath(cmd); err == nil {
 			path = p
 		} else {
 			path = ""
 		}
 	}
-	ui.ScrollView().Style(s.Grow(1), s.Width(s.Fill)).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Padding(16), s.Gap(14)).Children(func() {
-			// Header.
-			ui.Row().Style(s.Width(s.Fill), s.Gap(11), s.Align(s.Center)).Children(func() {
-				ui.Box().
-					Style(s.Width(34), s.Height(34), s.Radius(9), s.Background(cInput), s.BorderWidth(1),
-						s.BorderColor(cBorderSubtle), s.Align(s.Center), s.Justify(s.Center)).
-					Children(func() { iconEl(expuiPath(langServerIconKey(info.Language)), 20, cTextSecond) })
-				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-					ui.Row().Style(s.Gap(7), s.Align(s.Center)).Children(func() {
-						ui.Text(name).Style(s.FontSize(15), s.FontWeight(s.Semibold), s.TextColor(cTextStrong), s.NoWrap(true))
-						if installed {
-							ui.Box().Style(s.Height(19), s.PaddingX(7), s.Radius(5), s.Gap(4), s.Align(s.Center), s.Justify(s.Center),
-								s.Background(s.RGBA(87, 170, 90, 0.16))).Children(func() {
-								ui.Text("已安装").Style(s.FontSize(10), s.FontWeight(s.Medium), s.TextColor(cSuccess))
-							})
-						} else {
-							ui.Box().Style(s.Height(19), s.PaddingX(7), s.Radius(5), s.Align(s.Center), s.Justify(s.Center),
-								s.Background(s.RGBA(224, 82, 82, 0.16))).Children(func() {
-								ui.Text("未安装").Style(s.FontSize(10), s.FontWeight(s.Medium), s.TextColor(cDanger))
-							})
-						}
-						if custom {
-							ui.Box().Style(s.Height(19), s.PaddingX(7), s.Radius(5), s.Align(s.Center), s.Justify(s.Center),
-								s.Background(cSelected)).Children(func() {
-								ui.Text("自定义配置").Style(s.FontSize(10), s.FontWeight(s.Medium), s.TextColor(cAccent))
-							})
-						}
-					})
-					ui.Text(displayName).Style(s.FontSize(11.5), s.Font(fontMono), s.TextColor(cTextMuted), s.NoWrap(true), s.Ellipsis("…"))
-				})
-				if !installed && info.InstallCmd != "" {
-					ui.Button("安装").OnClick(func() { a.installLanguageServer(info.Language) }).
-						Disabled(func() bool { return langToolRunning.Get() != "" })
-				}
-			})
-
-			// Active server state (if any).
-			ui.Dynamic(func() {
-				cur := lspServers.Get()
-				for _, srv := range cur {
-					if srv.Language != info.Language {
-						continue
-					}
-					ui.Row().Style(s.Width(s.Fill), s.Padding(9, 11), s.Radius(8), s.Background(cInput),
-						s.BorderWidth(1), s.BorderColor(cBorderSubtle), s.Gap(8), s.Align(s.Center)).Children(func() {
-						ui.Box().Style(s.Width(7), s.Height(7), s.Radius(4), s.Background(lspStateColor(srv.State)))
-						ui.Text(lspStateLabel(srv.State)).Style(s.FontSize(11.5), s.TextColor(cTextSecond))
-						if v := strings.TrimSpace(srv.Version); v != "" {
-							ui.Text(v).Style(s.FontSize(10.5), s.TextColor(cTextMuted), s.NoWrap(true), s.Ellipsis("…"))
-						}
-						if srv.Error != "" {
-							ui.Text(srv.Error).Style(s.FontSize(10.5), s.TextColor(cDanger), s.Grow(1), s.MinWidth(0),
-								s.NoWrap(true), s.Ellipsis("…")).Tooltip(srv.Error)
-						}
-						ui.Spacer().Style(s.Grow(1))
-						ui.Button("重启").OnClick(func() { a.lspServe(info.Language, true) }).
-							Disabled(func() bool { return lspBusy.Get() })
-					})
-					break
-				}
-			})
-
-			// Installed server entries from the embedded OpenIDEA table.
-			ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
-				ui.Text("语言服务器").Style(s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(cTextSecond))
-				entries := lang.ServerCommandsFor(info.Language)
-				for i, e := range entries {
-					_, lookErr := exec.LookPath(e.Command)
-					ok := lookErr == nil
-					ui.Row().
-						Style(s.Width(s.Fill), s.Padding(9, 10), s.Radius(8), s.Background(cInput),
-							s.BorderWidth(1), s.BorderColor(cBorderSubtle), s.Gap(8), s.Align(s.Center)).
-						Children(func() {
-							iconElDyn("circle-check", 13, func() s.Color {
-								if ok {
-									return cSuccess
-								}
-								return cTextFaint
-							})
-							ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
-								ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-									ui.Text(e.Command).Style(s.FontSize(12), s.Font(fontMono), s.TextColor(cText), s.NoWrap(true))
-									if i == 0 {
-										ui.Text("首选").Style(s.FontSize(10), s.TextColor(cAccent))
-									}
-									if i == 0 && cmd == "" && info.Installed {
-										ui.Text("当前使用").Style(s.FontSize(10), s.TextColor(cSuccess))
-									}
-								})
-								if len(e.Args) > 0 {
-									ui.Text(strings.Join(e.Args, " ")).Style(s.FontSize(10.5), s.Font(fontMono), s.TextColor(cTextMuted), s.NoWrap(true), s.Ellipsis("…"))
-								}
-								if !ok && e.Install != "" {
-									ui.Text(e.Install).Style(s.FontSize(10.5), s.TextColor(cTextFaint), s.NoWrap(true), s.Ellipsis("…")).
-										Tooltip(e.Install)
-								}
-							})
-							ui.Text(map[bool]string{true: "已安装", false: "未安装"}[ok]).
-								Style(s.FontSize(10.5), s.Dynamic(func() s.Attr {
-									if ok {
-										return s.TextColor(cSuccess)
-									}
-									return s.TextColor(cTextFaint)
-								}))
+	ui.Column().Style(s.Width(s.Fill), s.Padding(16), s.Gap(12)).Children(func() {
+		// Header.
+		ui.Row().Style(s.Width(s.Fill), s.Gap(11), s.Align(s.Center)).Children(func() {
+			ui.Box().
+				Style(s.Width(34), s.Height(34), s.Radius(9), s.Background(cInput), s.BorderWidth(1),
+					s.BorderColor(cBorderSubtle), s.Align(s.Center), s.Justify(s.Center)).
+				Children(func() { iconEl(expuiPath(langServerIconKey(info.Language)), 20, cTextSecond) })
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+				ui.Row().Style(s.Gap(7), s.Align(s.Center)).Children(func() {
+					ui.Text(name).Style(s.FontSize(15), s.FontWeight(s.Semibold), s.TextColor(cTextStrong), s.NoWrap(true))
+					if installed {
+						ui.Box().Style(s.Height(19), s.PaddingX(7), s.Radius(5), s.Gap(4), s.Align(s.Center), s.Justify(s.Center),
+							s.Background(s.RGBA(87, 170, 90, 0.16))).Children(func() {
+							ui.Text("已安装").Style(s.FontSize(10), s.FontWeight(s.Medium), s.TextColor(cSuccess))
 						})
-				}
-				if info.InstallHint != "" && !installed && info.InstallCmd == "" {
-					ui.Text("安装提示："+info.InstallHint).
-						Style(s.FontSize(11), s.TextColor(cTextMuted), s.LineHeight(1.5))
-				}
+					} else {
+						ui.Box().Style(s.Height(19), s.PaddingX(7), s.Radius(5), s.Align(s.Center), s.Justify(s.Center),
+							s.Background(s.RGBA(224, 82, 82, 0.16))).Children(func() {
+							ui.Text("未安装").Style(s.FontSize(10), s.FontWeight(s.Medium), s.TextColor(cDanger))
+						})
+					}
+					if custom {
+						ui.Box().Style(s.Height(19), s.PaddingX(7), s.Radius(5), s.Align(s.Center), s.Justify(s.Center),
+							s.Background(cSelected)).Children(func() {
+							ui.Text("自定义配置").Style(s.FontSize(10), s.FontWeight(s.Medium), s.TextColor(cAccent))
+						})
+					}
+				})
+				ui.Text(displayName).Style(s.FontSize(11.5), s.Font(fontMono), s.TextColor(cTextMuted), s.NoWrap(true), s.Ellipsis("…"))
 			})
+			if !installed {
+				switch lspInstallKind(info) {
+				case "command", "release":
+					label, tip := "一键安装", "运行安装命令并自动检测"
+					if lspInstallKind(info) == "release" {
+						label, tip = "一键下载安装", "从 GitHub Release 自动下载并安装"
+					}
+					ui.Button(label).Tooltip(tip).
+						OnClick(func() { a.installLanguageServer(info.Language) }).
+						Disabled(func() bool { return langToolRunning.Get() != "" })
+				default:
+					if info.InstallURL != "" {
+						ui.Button("打开下载页").OnClick(func() { openInstallURL(info.InstallURL) })
+					}
+					if info.InstallHint != "" {
+						ui.Button("复制安装说明").OnClick(func() {
+							copyText(info.InstallHint)
+							a.toast("已复制安装说明")
+						})
+					}
+				}
+			}
+		})
 
-			ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(cBorderSubtle))
-
-			// Custom executable / args.
-			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
-					ui.Text("自定义启动配置").Style(s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(cTextSecond))
+		// Active server state (if any).
+		ui.Dynamic(func() {
+			cur := lspServers.Get()
+			for _, srv := range cur {
+				if srv.Language != info.Language {
+					continue
+				}
+				ui.Row().Style(s.Width(s.Fill), s.Padding(9, 11), s.Radius(8), s.Background(cInput),
+					s.BorderWidth(1), s.BorderColor(cBorderSubtle), s.Gap(8), s.Align(s.Center)).Children(func() {
+					ui.Box().Style(s.Width(7), s.Height(7), s.Radius(4), s.Background(lspStateColor(srv.State)))
+					ui.Text(lspStateLabel(srv.State)).Style(s.FontSize(11.5), s.TextColor(cTextSecond))
+					if v := strings.TrimSpace(srv.Version); v != "" {
+						ui.Text(v).Style(s.FontSize(10.5), s.TextColor(cTextMuted), s.NoWrap(true), s.Ellipsis("…"))
+					}
+					if srv.Error != "" {
+						ui.Text(srv.Error).Style(s.FontSize(10.5), s.TextColor(cDanger), s.Grow(1), s.MinWidth(0),
+							s.NoWrap(true), s.Ellipsis("…")).Tooltip(srv.Error)
+					}
 					ui.Spacer().Style(s.Grow(1))
-					ui.Text("留空则使用默认命令自动检测").Style(s.FontSize(10.5), s.TextColor(cTextFaint))
+					ui.Button("重启").OnClick(func() { a.lspServe(info.Language, true) }).
+						Disabled(func() bool { return lspBusy.Get() })
 				})
-				ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
-					ui.Text("可执行文件").Style(s.FontSize(11), s.TextColor(cTextMuted))
-					settingsInputBox(lspSettingsEditCmd, "例如 rust-analyzer.exe 或完整路径（默认："+info.Name+"）", 0)
+				break
+			}
+		})
+
+		// Custom executable / args: shown right under the header (before
+		// the long install hints) so the fields and Save button are always
+		// reachable without hunting through a nested scroll panel.
+		ui.Column().
+			Style(s.Width(s.Fill), s.Gap(8), s.Padding(12), s.Radius(8), s.Background(cInput),
+				s.BorderWidth(1), s.BorderColor(cBorderSubtle)).
+			Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+					iconEl("terminal", 13, cTextMuted)
+					ui.Text("自定义启动配置").Style(s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(cTextStrong))
+					if custom {
+						ui.Box().Style(s.Height(17), s.PaddingX(5), s.Radius(4), s.Background(cSelected), s.Align(s.Center)).Children(func() {
+							ui.Text("已启用").Style(s.FontSize(9.5), s.TextColor(cAccent))
+						})
+					}
+					ui.Spacer().Style(s.Grow(1))
+					ui.Text("留空则使用默认命令自动检测").Style(s.FontSize(10.5), s.TextColor(cTextFaint), s.NoWrap(true))
 				})
-				ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
-					ui.Text("启动参数").Style(s.FontSize(11), s.TextColor(cTextMuted))
-					settingsInputBox(lspSettingsEditArgs, "例如 --stdio 或 --log-file=...", 0)
+				ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Start)).Children(func() {
+					ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+						ui.Text("可执行文件").Style(s.FontSize(11), s.TextColor(cTextMuted))
+						settingsInputBox(lspSettingsEditCmd, "例如 rust-analyzer.exe 或完整路径（默认："+info.Name+"）", 0)
+					})
+					ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+						ui.Text("启动参数").Style(s.FontSize(11), s.TextColor(cTextMuted))
+						settingsInputBox(lspSettingsEditArgs, "例如 --stdio 或 --log-file=...", 0)
+					})
 				})
-				if path != "" {
-					ui.Text("当前路径："+path).Style(s.FontSize(10.5), s.TextColor(cTextFaint), s.NoWrap(true), s.Ellipsis("…")).Tooltip(path)
+				if custom {
+					summary := "自定义配置：" + cmd
+					if args := strings.TrimSpace(ov.Args); args != "" {
+						summary += " " + args
+					}
+					tone := cSuccess
+					text := summary + " · 已找到可执行文件"
+					if path == "" {
+						tone = cDanger
+						text = summary + " · 未找到可执行文件，请检查命令或填写完整路径"
+					}
+					ui.Text(text).Style(s.FontSize(10.5), s.Font(fontMono), s.TextColor(tone),
+						s.NoWrap(true), s.Ellipsis("…")).Tooltip(text)
+				} else if path != "" {
+					ui.Text("当前路径："+path).Style(s.FontSize(10.5), s.TextColor(cTextFaint),
+						s.NoWrap(true), s.Ellipsis("…")).Tooltip(path)
+				} else {
+					ui.Text("当前路径：未在 PATH 中找到 "+info.Name+"，可填写完整路径或先安装").
+						Style(s.FontSize(10.5), s.TextColor(cTextFaint), s.NoWrap(true), s.Ellipsis("…"))
 				}
 				ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
-					ui.Button("保存并应用").OnClick(func() { a.saveLSPOverride(info.Language) })
+					primaryButton("保存并应用", func() { a.saveLSPOverride(info.Language) })
 					ui.Button("恢复默认").OnClick(func() { a.resetLSPOverride(info.Language) }).
 						Disabled(func() bool { return !custom })
 					ui.Spacer().Style(s.Grow(1))
@@ -568,7 +616,73 @@ func (a *App) lspSettingsDetail(info orbit.LSPToolInfo, ov lspServerOverride) {
 						a.lspReload()
 					})
 				})
+				ui.Text("保存后立即生效，运行中的语言服务会自动重启；参数支持引号包裹带空格的路径。").
+					Style(s.FontSize(10.5), s.TextColor(cTextFaint), s.LineHeight(1.5))
 			})
+
+		// Installed server entries from the embedded OpenIDEA table.
+		ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+			ui.Text("语言服务器").Style(s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(cTextSecond))
+			entries := lang.ServerCommandsFor(info.Language)
+			for i, e := range entries {
+				_, lookErr := lsp.LookPath(e.Command)
+				ok := lookErr == nil
+				ui.Row().
+					Style(s.Width(s.Fill), s.Padding(9, 10), s.Radius(8), s.Background(cInput),
+						s.BorderWidth(1), s.BorderColor(cBorderSubtle), s.Gap(8), s.Align(s.Center)).
+					Children(func() {
+						iconElDyn("circle-check", 13, func() s.Color {
+							if ok {
+								return cSuccess
+							}
+							return cTextFaint
+						})
+						ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+							ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+								ui.Text(e.Command).Style(s.FontSize(12), s.Font(fontMono), s.TextColor(cText), s.NoWrap(true))
+								if i == 0 {
+									ui.Text("首选").Style(s.FontSize(10), s.TextColor(cAccent))
+								}
+								if i == 0 && cmd == "" && info.Installed {
+									ui.Text("当前使用").Style(s.FontSize(10), s.TextColor(cSuccess))
+								}
+							})
+							if len(e.Args) > 0 {
+								ui.Text(strings.Join(e.Args, " ")).Style(s.FontSize(10.5), s.Font(fontMono), s.TextColor(cTextMuted), s.NoWrap(true), s.Ellipsis("…"))
+							}
+							if !ok && e.Install != "" {
+								ui.Text(e.Install).Style(s.FontSize(10.5), s.TextColor(cTextFaint), s.NoWrap(true), s.Ellipsis("…")).
+									Tooltip(e.Install)
+							}
+						})
+						ui.Text(map[bool]string{true: "已安装", false: "未安装"}[ok]).
+							Style(s.FontSize(10.5), s.Dynamic(func() s.Attr {
+								if ok {
+									return s.TextColor(cSuccess)
+								}
+								return s.TextColor(cTextFaint)
+							}))
+					})
+			}
+			if !installed {
+				switch lspInstallKind(info) {
+				case "release":
+					ui.Text("安装方式：从 GitHub 最新 Release 自动下载并安装到 Orbit 工具目录（无需手动配置）。").
+						Style(s.FontSize(11), s.TextColor(cTextMuted), s.LineHeight(1.5))
+				case "manual":
+					if info.InstallHint != "" {
+						ui.Text("安装提示："+info.InstallHint).
+							Style(s.FontSize(11), s.TextColor(cTextMuted), s.LineHeight(1.5))
+					}
+					if info.InstallURL != "" {
+						ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
+							iconEl("external-link", 12, cLink)
+							ui.Text(info.InstallURL).Style(s.FontSize(10.5), s.TextColor(cLink), s.NoWrap(true), s.Ellipsis("…")).
+								Tooltip(info.InstallURL)
+						})
+					}
+				}
+			}
 		})
 	})
 }

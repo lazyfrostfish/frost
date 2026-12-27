@@ -2,12 +2,156 @@ package appui
 
 import (
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 )
+
+var (
+	reGoMain       = regexp.MustCompile(`^\s*func\s+main\s*\(`)
+	rePyDunderMain = regexp.MustCompile(`^\s*if\s+__name__\s*==\s*['"]__main__['"]\s*:`)
+	rePyDefMain    = regexp.MustCompile(`^\s*(async\s+)?def\s+main\s*\(`)
+	reRsMain       = regexp.MustCompile(`^\s*(pub(\([^)]*\))?\s+)?(async\s+)?fn\s+main\s*\(`)
+	reCMain        = regexp.MustCompile(`^\s*(?:[A-Za-z_][\w:<>,*&\s]*\s+)?main\s*\(`)
+	reJavaMain     = regexp.MustCompile(`^\s*(?:public\s+)?static\s+void\s+main\s*\(`)
+	reKotlinMain   = regexp.MustCompile(`^\s*(?:public\s+)?fun\s+main\s*\(`)
+	reCSharpMain   = regexp.MustCompile(`^\s*(?:public\s+|private\s+|internal\s+)?static\s+(?:async\s+)?(?:void|int|Task(?:<int>)?)\s+Main\s*\(`)
+	reDartMain     = regexp.MustCompile(`^\s*(?:void\s+|Future<void>\s+)?main\s*\(`)
+	reSwiftMain    = regexp.MustCompile(`^\s*(?:@main\b|(?:static\s+)?func\s+main\s*\()`)
+	reJSFuncMain   = regexp.MustCompile(`^\s*(?:export\s+)?(?:async\s+)?function\s+main\s*\(`)
+	reJSMainConst  = regexp.MustCompile(`^\s*(?:export\s+)?(?:const|let|var)\s+main\s*=`)
+	reZigMain      = regexp.MustCompile(`^\s*(?:pub\s+)?fn\s+main\s*\(`)
+	reScalaMain    = regexp.MustCompile(`^\s*def\s+main\s*\(`)
+	reHaskellMain  = regexp.MustCompile(`^\s*main\s*(?:::|=\s)`)
+	rePerlMain     = regexp.MustCompile(`^\s*sub\s+main\b`)
+	rePHPFuncMain  = regexp.MustCompile(`^\s*(?:public\s+|static\s+)*function\s+main\s*\(`)
+	reRubyDefMain  = regexp.MustCompile(`^\s*def\s+(?:self\.)?main\b`)
+	reLuaMain      = regexp.MustCompile(`^\s*(?:local\s+)?function\s+main\s*\(`)
+	reGDScriptMain = regexp.MustCompile(`^\s*func\s+(_ready|_process|_physics_process)\s*\(`)
+)
+
+// findMainLine returns the 0-based line index of the program entry point
+// (the main function/method) in lines, or -1 when none is found. Comment
+// lines are skipped so a commented-out main is not mistaken for the entry.
+func findMainLine(lines []string, patterns ...*regexp.Regexp) int {
+	limit := len(lines)
+	if limit > 20000 {
+		limit = 20000
+	}
+	for pass, re := range patterns {
+		for i := 0; i < limit; i++ {
+			trim := strings.TrimSpace(lines[i])
+			if trim == "" {
+				continue
+			}
+			if pass == 0 && (strings.HasPrefix(trim, "//") || strings.HasPrefix(trim, "#") ||
+				strings.HasPrefix(trim, "*") || strings.HasPrefix(trim, "/*")) {
+				continue
+			}
+			if re.MatchString(lines[i]) {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
+// runSourceText returns the tab's current buffer text (empty when no
+// buffer is attached, as in geometry unit tests).
+func runSourceText(t *tab) string {
+	if t == nil {
+		return ""
+	}
+	if t.buf != nil {
+		return t.buf.String()
+	}
+	if t.st != nil && t.st.Buffer != nil {
+		return t.st.Buffer.String()
+	}
+	return ""
+}
+
+// runGutterLine returns the 0-based line the run glyph attaches to: next to
+// the main function/method for every supported language, or line 0 for
+// top-level scripts that have no explicit main (and as a fallback when no
+// main is found).
+func runGutterLine(t *tab) int {
+	if t == nil {
+		return 0
+	}
+	text := runSourceText(t)
+	if text == "" {
+		return 0
+	}
+	lines := strings.Split(text, "\n")
+	var idx int
+	switch strings.ToLower(fileExt(t.name)) {
+	case ".go":
+		idx = findMainLine(lines, reGoMain)
+	case ".py", ".pyw":
+		idx = findMainLine(lines, rePyDunderMain, rePyDefMain)
+	case ".rs":
+		idx = findMainLine(lines, reRsMain)
+	case ".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".hh", ".m", ".mm":
+		idx = findMainLine(lines, reCMain)
+	case ".java":
+		idx = findMainLine(lines, reJavaMain)
+	case ".kt", ".kts":
+		idx = findMainLine(lines, reKotlinMain)
+	case ".cs":
+		idx = findMainLine(lines, reCSharpMain)
+	case ".dart":
+		idx = findMainLine(lines, reDartMain)
+	case ".swift":
+		idx = findMainLine(lines, reSwiftMain)
+	case ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx":
+		idx = findMainLine(lines, reJSFuncMain, reJSMainConst)
+	case ".zig":
+		idx = findMainLine(lines, reZigMain)
+	case ".scala":
+		idx = findMainLine(lines, reScalaMain)
+	case ".hs":
+		idx = findMainLine(lines, reHaskellMain)
+	case ".pl", ".pm":
+		idx = findMainLine(lines, rePerlMain)
+	case ".php":
+		idx = findMainLine(lines, rePHPFuncMain)
+	case ".rb":
+		idx = findMainLine(lines, reRubyDefMain)
+	case ".lua":
+		idx = findMainLine(lines, reLuaMain)
+	case ".gd":
+		idx = findMainLine(lines, reGDScriptMain)
+	default:
+		idx = -1
+	}
+	if idx < 0 {
+		return 0
+	}
+	return idx
+}
+
+// runGlyphLineTop returns the editor-local Y of the top of the line the run
+// glyph is attached to, applying the current scroll offset.
+func runGlyphLineTop(t *tab) float64 {
+	if t == nil || t.st == nil {
+		return 0
+	}
+	line := runGutterLine(t)
+	if line < 0 {
+		line = 0
+	}
+	top := t.st.LineTop(line)
+	// Guard against a stale/out-of-range line (the buffer may have changed
+	// between the glyph scan and this call).
+	if top < 0 || top > 1e9 {
+		top = 0
+	}
+	return top - t.st.ScrollY()
+}
 
 // runEntry describes how the active file should be run from the editor:
 // which run target (label shown in the tooltip) and the command to run.
@@ -251,10 +395,10 @@ func runGutterMarksFor(t *tab, projectRoot string) []editor.GutterMark {
 
 // runGlyphGeometry computes the run glyph's paint box inside the editor's
 // content box r: a triangle h high (w wide, about 0.82*h) at the left of the
-// gutter, vertically centred on the first row. top is the row's top in
-// editor-local coordinates (the scroll offset is applied), lh the actual
-// row height, visible reports whether the glyph's row intersects r.
-func runGlyphGeometry(r ui.Rect, scrollY float64, lh, gutterW float32) (x, y, w, h, top float32, visible bool) {
+// gutter, vertically centred on the entry line's row (lineTop is that row's
+// top in content coordinates; the scroll offset is applied here). lh is the
+// actual row height, visible reports whether the glyph's row intersects r.
+func runGlyphGeometry(r ui.Rect, lineTop, scrollY float64, lh, gutterW float32) (x, y, w, h, top float32, visible bool) {
 	if lh < 14 {
 		lh = 14
 	}
@@ -267,7 +411,7 @@ func runGlyphGeometry(r ui.Rect, scrollY float64, lh, gutterW float32) (x, y, w,
 	}
 	w = h * 0.82
 	x = r.X + 4
-	top = r.Y + float32(-scrollY)
+	top = r.Y + float32(lineTop-scrollY)
 	y = top + (lh-h)/2
 	visible = gutterW > 0 && y+lh >= r.Y && y <= r.Y+r.H
 	return
@@ -300,10 +444,9 @@ func runGlyphLineHeight(t *tab) float32 {
 	return lh
 }
 
-// runGlyphOverlay paints a small green play triangle in the gutter of line
-// 0 when the file is directly runnable. It returns true when the glyph is
-// shown. The triangle is drawn in the editor's content box: x in [3, 3+w],
-// vertically centred on the first row.
+// runGlyphOverlay paints a small green play triangle in the gutter next to
+// the main entry point (line 0 for top-level scripts) when the file is
+// directly runnable. It returns true when the glyph is shown.
 func runGlyphOverlay(p *ui.Painter, r ui.Rect, t *tab, projectRoot string) bool {
 	if t == nil || t.st == nil {
 		return false
@@ -316,7 +459,7 @@ func runGlyphOverlay(p *ui.Painter, r ui.Rect, t *tab, projectRoot string) bool 
 		return false
 	}
 	lh := runGlyphLineHeight(t)
-	x, y, w, h, _, visible := runGlyphGeometry(r, t.st.ScrollY(), lh, gw)
+	x, y, w, h, _, visible := runGlyphGeometry(r, runGlyphLineTop(t), 0, lh, gw)
 	if !visible {
 		return true
 	}
@@ -328,9 +471,9 @@ func runGlyphOverlay(p *ui.Painter, r ui.Rect, t *tab, projectRoot string) bool 
 
 // runGlyphHit reports whether an editor-local pointer press (ev.X/ev.Y are
 // DIPs from the top-left corner of the editor element) landed on the run
-// glyph painted in the gutter of line 0. It uses the same row geometry as
-// runGlyphOverlay, so the click target follows scrolling, font size and line
-// height.
+// glyph painted next to the main entry line. It uses the same row geometry
+// as runGlyphOverlay, so the click target follows the entry line, scrolling,
+// font size and line height.
 func runGlyphHit(ev editor.InputEvent, t *tab) bool {
 	if t == nil || t.st == nil || ev.Button != 0 || ev.Clicks > 1 {
 		return false
@@ -340,7 +483,7 @@ func runGlyphHit(ev editor.InputEvent, t *tab) bool {
 	}
 	lh := runGlyphLineHeight(t)
 	gw := t.st.GutterWidth()
-	_, _, w, _, top, _ := runGlyphGeometry(ui.Rect{}, t.st.ScrollY(), lh, gw)
+	_, _, w, _, top, _ := runGlyphGeometry(ui.Rect{}, runGlyphLineTop(t), 0, lh, gw)
 	// A generous hit rect around the triangle, clamped to the gutter so a
 	// click in the text area never runs the file.
 	hitX0 := float32(4) - 2
@@ -350,8 +493,7 @@ func runGlyphHit(ev editor.InputEvent, t *tab) bool {
 			hitX1 = lim
 		}
 	}
-	// Line 0 starts at -scrollY; use the row's full height (not the
-	// triangle's), padded a couple of DIPs for easy clicking.
+	// The entry row starts at top; pad a couple of DIPs for easy clicking.
 	return ev.X >= hitX0 && ev.X <= hitX1 && ev.Y >= top-2 && ev.Y <= top+lh+2
 }
 

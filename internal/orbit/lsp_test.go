@@ -512,6 +512,30 @@ func TestServiceLSPFakeServerFlow(t *testing.T) {
 	}
 }
 
+func TestLSPToolInstallKinds(t *testing.T) {
+	t.Setenv("ORBIT_TOOLS_DIR", t.TempDir())
+	// Package-manager install command.
+	if info := lspToolInfo("go"); info.InstallKind != "command" || info.InstallCmd == "" {
+		t.Fatalf("go install kind = %q cmd=%q, want command", info.InstallKind, info.InstallCmd)
+	}
+	// GitHub release recipe (.env / Phoxite has only a prose hint).
+	if info := lspToolInfo("dotenv"); info.InstallKind != "release" {
+		t.Fatalf("dotenv install kind = %q, want release", info.InstallKind)
+	}
+	// Release fallback for C/C++ (clangd) even though the first server is
+	// the Xcode toolchain.
+	if info := lspToolInfo("c"); info.InstallKind != "release" {
+		t.Fatalf("c install kind = %q, want release", info.InstallKind)
+	}
+	// Manual install with a documentation/download URL extracted from hint.
+	if info := lspToolInfo("powershell"); info.InstallKind != "manual" {
+		t.Fatalf("powershell install kind = %q, want manual", info.InstallKind)
+	}
+	if u := firstInstallURL("Install X from https://example.com/download?x=1)."); u != "https://example.com/download?x=1" {
+		t.Fatalf("firstInstallURL = %q", u)
+	}
+}
+
 // TestServiceLSPFakeServerConcurrentEnsure starts many ensure calls against a
 // real helper that is slow to answer initialize; all callers must share the
 // single start and end with the same running server.

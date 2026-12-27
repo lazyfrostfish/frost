@@ -371,7 +371,7 @@ func (a *App) leftIsland() {
 					case "search":
 						toolButton("x", "清除", false, func() {
 							a.searchQuery.Set("")
-							a.searchHits.Set(nil)
+							a.panelSearch.clear()
 						})
 					}
 					ui.Spacer().Style(s.Width(2))

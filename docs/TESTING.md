@@ -30,10 +30,10 @@ go run . --bench
 bin\orbit.exe --bench
 ```
 
-输出包含：1000 文件项目 Bootstrap、普通文本搜索（500 命中上限）、100MB 文件读取与只读预览缓冲、编辑缓冲延迟（`us/edit`）与堆内存。后端 Go 基准：
+输出包含：1000 文件项目 Bootstrap、普通文本搜索（500 命中上限）、100 MiB 文件的前 16 MiB 读取与只读预览缓冲、编辑缓冲延迟（`us/edit`）与堆内存。后端 Go 基准：
 
 ```powershell
-go test ./internal/orbit -bench . -benchmem -run '^$'
+go test ./internal/core ./internal/orbit -bench . -benchmem -run '^$'
 ```
 
 指标目标与历史数据见 `docs/BENCHMARK.md`。
@@ -70,6 +70,6 @@ bin\orbit.exe --root D:\Works\Go\Orbit
 
 仓库在 `.github/workflows/` 下提供 CI/发布工作流（若该目录不存在，则以本地命令为准）：
 
-- **CI**：`go build ./...`、`go vet ./...`、`go test ./... -count=1`，Linux/Windows 矩阵；不启动 GUI 窗口。
+- **CI**：`go build ./...`、`go vet ./...`、`go test ./... -count=1 -vet=off`，Linux/Windows 矩阵；不启动 GUI 窗口。
 - **Release**：`scripts/build-all.ps1` / `scripts/build-all.sh` 或 GoReleaser 生成 `dist/` 下 exe、zip 与 `checksums.txt` 并发布。
 - 测试脚本均为纯 Go 测试与 `--bench` 无窗口路径，无需显示器或桌面会话。

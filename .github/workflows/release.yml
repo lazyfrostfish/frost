@@ -51,26 +51,23 @@ jobs:
       - name: Build and package
         shell: bash
         env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
           CGO_ENABLED: "0"
         run: |
           set -euo pipefail
           ver="${GITHUB_REF_NAME#v}"
           name="orbit-${ver}-${{ matrix.goos }}-${{ matrix.goarch }}"
-          mkdir -p dist/package
-          bin="dist/package/orbit${{ matrix.ext }}"
-          echo "building ${name}"
-          go build -trimpath -ldflags "-s -w -X orbit/internal/orbit.Version=${ver}" -o "$bin" .
-          # Archive contents: orbit binary at the root plus README.md and
-          # docs/CONFIGURATION.md, matching scripts/build-all.*.
           stage="dist/stage/${name}"
           mkdir -p "${stage}/docs"
-          cp "$bin" "${stage}/orbit${{ matrix.ext }}"
+          echo "building ${name}"
+          go build -trimpath -ldflags "-s -w -X orbit/internal/orbit.Version=${ver}" -o "${stage}/orbit${{ matrix.ext }}" .
           cp README.md "${stage}/README.md"
           cp docs/CONFIGURATION.md "${stage}/docs/CONFIGURATION.md"
           if [[ "${{ matrix.goos }}" == "windows" ]]; then
-            (cd dist/stage && zip -qr "../../${name}.zip" "${name}")
+            (cd dist/stage && zip -qr "../${name}.zip" "${name}")
           else
-            tar -C dist/stage -czf "${name}.tar.gz" "${name}"
+            tar -C dist/stage -czf "dist/${name}.tar.gz" "${name}"
           fi
 
       - name: Generate checksums (per-target)

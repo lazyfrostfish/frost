@@ -22,3 +22,8 @@ nul
 Thumbs.db
 .idea/
 .vscode/
+
+# nix-direnv cache and local build results
+/.direnv/
+/result
+/result-*

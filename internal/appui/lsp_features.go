@@ -234,11 +234,13 @@ func (a *App) applyCodeAction(act lsp.CodeAction) {
 	if len(act.Edit) > 0 {
 		for p, edits := range act.Edit {
 			if tb := a.tabByPath(p); tb != nil && tb.buf != nil {
-				applyLSPEdits(tb.buf, edits)
+				if !tb.large {
+					applyLSPEdits(tb.buf, edits)
+				}
 				continue
 			}
-			info, err := a.svc.ReadFile(p)
-			if err != nil {
+			info, err := a.svc.ReadEditorFile(p)
+			if err != nil || info.Large {
 				continue
 			}
 			tmp := editor.NewBuffer(info.Text)

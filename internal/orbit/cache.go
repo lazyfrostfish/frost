@@ -22,10 +22,7 @@ func (s *Service) resetCachesLocked(root string) {
 	s.cacheGen++
 	s.treeCache = nil
 	s.treeValid = false
-	s.gitStatusCache = core.GitStatus{}
-	s.gitStatusValid = false
-	s.gitDetailedCache = GitDetailed{}
-	s.gitDetailedValid = false
+	s.gitCache = nil
 	s.headFiles = nil
 }
 
@@ -34,14 +31,7 @@ func (s *Service) resetCachesLocked(root string) {
 // any file or git mutation.
 func (s *Service) invalidateCaches() {
 	s.cacheMu.Lock()
-	s.cacheGen++
-	s.treeCache = nil
-	s.treeValid = false
-	s.gitStatusCache = core.GitStatus{}
-	s.gitStatusValid = false
-	s.gitDetailedCache = GitDetailed{}
-	s.gitDetailedValid = false
-	s.headFiles = nil
+	s.resetCachesLocked(s.cacheRoot)
 	s.cacheMu.Unlock()
 }
 
@@ -52,10 +42,7 @@ func (s *Service) invalidateWorkingTreeCaches() {
 	s.cacheGen++
 	s.treeCache = nil
 	s.treeValid = false
-	s.gitStatusCache = core.GitStatus{}
-	s.gitStatusValid = false
-	s.gitDetailedCache = GitDetailed{}
-	s.gitDetailedValid = false
+	s.gitCache = nil
 	s.cacheMu.Unlock()
 }
 
@@ -64,10 +51,7 @@ func (s *Service) invalidateWorkingTreeCaches() {
 func (s *Service) invalidateGitStatusCaches() {
 	s.cacheMu.Lock()
 	s.cacheGen++
-	s.gitStatusCache = core.GitStatus{}
-	s.gitStatusValid = false
-	s.gitDetailedCache = GitDetailed{}
-	s.gitDetailedValid = false
+	s.gitCache = nil
 	s.cacheMu.Unlock()
 }
 
@@ -76,10 +60,7 @@ func (s *Service) invalidateGitStatusCaches() {
 func (s *Service) invalidateHeadCaches() {
 	s.cacheMu.Lock()
 	s.cacheGen++
-	s.gitStatusCache = core.GitStatus{}
-	s.gitStatusValid = false
-	s.gitDetailedCache = GitDetailed{}
-	s.gitDetailedValid = false
+	s.gitCache = nil
 	s.headFiles = nil
 	s.cacheMu.Unlock()
 }
@@ -134,66 +115,36 @@ func cloneTreeEntries(in []TreeEntry) []TreeEntry {
 	return out
 }
 
-// cachedGitStatus caches core.Git's branch + changed-path snapshot.
-func (s *Service) cachedGitStatus(root string) core.GitStatus {
+// cachedGit shares one immutable status snapshot between project metadata
+// and the source control panel. Clone only the requested view for callers.
+func (s *Service) cachedGit(root string) gitSnapshot {
 	if root == "" {
-		return core.GitStatus{}
+		return gitSnapshot{}
 	}
 	s.cacheMu.Lock()
 	if s.cacheRoot != root {
 		s.resetCachesLocked(root)
 	}
-	if s.gitStatusValid {
-		st := cloneGitStatus(s.gitStatusCache)
+	if cached := s.gitCache; cached != nil {
 		s.cacheMu.Unlock()
-		return st
+		return *cached
 	}
 	gen := s.cacheGen
 	s.cacheMu.Unlock()
 
-	st := gitStatusSnapshot(root)
-
+	snapshot := readGitStatus(root)
 	s.cacheMu.Lock()
 	if s.cacheGen == gen && s.cacheRoot == root {
-		s.gitStatusCache = st
-		s.gitStatusValid = true
+		s.gitCache = &snapshot
 	}
 	s.cacheMu.Unlock()
-	return cloneGitStatus(st)
+	return snapshot
 }
 
-func cloneGitStatus(st core.GitStatus) core.GitStatus {
+func (s *Service) cachedGitStatus(root string) core.GitStatus {
+	st := s.cachedGit(root).summary
 	st.Changed = append([]string(nil), st.Changed...)
 	return st
-}
-
-// cachedGitDetailed caches GitStatusDetailed's staged/unstaged/untracked view.
-func (s *Service) cachedGitDetailed(root string) GitDetailed {
-	if root == "" {
-		return GitDetailed{}
-	}
-	s.cacheMu.Lock()
-	if s.cacheRoot != root {
-		s.resetCachesLocked(root)
-	}
-	if s.gitDetailedValid {
-		out := cloneGitDetailed(s.gitDetailedCache)
-		s.cacheMu.Unlock()
-		return out
-	}
-	gen := s.cacheGen
-	s.cacheMu.Unlock()
-
-	detailed := gitStatusDetailed(root)
-
-	s.cacheMu.Lock()
-	if s.cacheGen == gen && s.cacheRoot == root {
-		s.gitDetailedCache = detailed
-		s.gitDetailedValid = true
-	}
-	out := cloneGitDetailed(detailed)
-	s.cacheMu.Unlock()
-	return out
 }
 
 func cloneGitDetailed(d GitDetailed) GitDetailed {

@@ -296,7 +296,8 @@ func (a *App) searchPanel() {
 						ui.TextInputBase(a.searchQuery).
 							Placeholder("在项目中搜索").
 							OnSubmit(a.search).
-							Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Height(22), s.Padding(0),
+							AutoFocus().
+							Style(s.Width(s.Fill), s.MinWidth(0), s.MinHeight(0), s.Height(22), s.Padding(0),
 								s.FontSize(12), s.Background(s.Transparent), s.BorderWidth(0), s.TextColor(cText))
 					})
 				ui.Box().
@@ -320,25 +321,20 @@ func (a *App) searchPanel() {
 				searchToggle(a.searchRegex, "command", "正则表达式", a.search)
 			})
 		divider()
-		ui.Show(func() bool { return len(a.searchHits.Get()) > 0 }, func() {
+		ui.Show(func() bool { return len(a.panelSearch.hits.Get()) > 0 }, func() {
 			ui.Row().
 				Style(s.Height(26), s.Width(s.Fill), s.PaddingLeft(10), s.PaddingRight(8), s.Align(s.Center)).
 				Children(func() {
-					ui.Text(fmt.Sprintf("%d 个结果", len(a.searchHits.Get()))).
+					ui.Text(func() string { return fmt.Sprintf("%d 个结果", len(a.panelSearch.hits.Get())) }).
 						Style(s.FontSize(11), s.TextColor(cTextFaint))
 				})
 		})
 		ui.ScrollView().Style(s.Grow(1), s.Width(s.Fill), s.Padding(6)).Children(func() {
-			ui.Dynamic(func() {
-				hits := a.searchHits.Get()
-				if len(hits) == 0 {
-					ui.Text("没有匹配的结果").
-						Style(s.FontSize(12), s.TextColor(cTextFaint), s.Padding(8))
-					return
-				}
-				ui.For(func() []orbit.SearchHit {
-					return a.searchHits.Get()
-				}, func(h orbit.SearchHit) string { return fmt.Sprintf("%s:%d:%d", h.Path, h.Line, h.Col) }, func(h orbit.SearchHit) {
+			ui.Show(func() bool { return len(a.panelSearch.hits.Get()) == 0 }, func() {
+				ui.Text("没有匹配的结果").
+					Style(s.FontSize(12), s.TextColor(cTextFaint), s.Padding(8))
+			}, func() {
+				ui.For(a.panelSearch.hits.Get, func(h orbit.SearchHit) string { return fmt.Sprintf("%s:%d:%d", h.Path, h.Line, h.Col) }, func(h orbit.SearchHit) {
 					ui.Row().
 						Style(s.Height(26), s.Width(s.Fill), s.Radius(6), s.PaddingX(6), s.Gap(6), s.Align(s.Center),
 							s.Cursor(s.CursorPointer), s.Hover(s.Background(cHover)), uiMotion).
@@ -821,7 +817,7 @@ func (a *App) refreshGit() {
 			}
 			a.refreshDiffBases()
 		})
-		if !det.IsGit {
+		if !det.IsGit || a.gitGen.Load() != gen {
 			return
 		}
 		branches, _ := a.svc.GitBranches()

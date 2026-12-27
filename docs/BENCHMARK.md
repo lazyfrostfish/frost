@@ -3,7 +3,7 @@
 ## 自动化基准（Phase 0）
 
 ```powershell
-go test ./internal/orbit -bench . -benchmem -run '^$'
+go test ./internal/core ./internal/orbit -bench . -benchmem -run '^$'
 bin\orbit.exe --bench          # 无窗口端到端基准（项目树/搜索/100MB 文件/编辑缓冲）
 ORBIT_TRACE=1 bin\orbit.exe --root D:\Works\Go\Orbit   # 启动与首帧时间线（stderr）
 ```
@@ -14,7 +14,7 @@ ORBIT_TRACE=1 bin\orbit.exe --root D:\Works\Go\Orbit   # 启动与首帧时间�
 - `BenchmarkSearch`：项目搜索
 - `BenchmarkSearchProject1000`：1000 文件项目普通文本搜索（字节快速路径）
 - `BenchmarkGitHeadFile`：读取 HEAD 版本（无 .git 时自动跳过）
-- `--bench`：1000 文件项目 Bootstrap、搜索（500 命中上限）、100MB 文件读取/预览缓冲、缓冲区编辑延迟与堆内存
+- `--bench`：1000 文件项目 Bootstrap、搜索（500 命中上限）、100 MiB 文件的前 16 MiB 读取/预览缓冲、缓冲区编辑延迟与堆内存
 - `ORBIT_TRACE`：`Run start` / `NewWindow` / `first view built` / `OnReadyToShow` 等启动里程碑
 
 ## UI 指标记录（手工/脚本）
@@ -93,3 +93,20 @@ ORBIT_TRACE=1 bin\orbit.exe --root D:\Works\Go\Orbit   # 启动与首帧时间�
 - 本轮 `MYGO_FRAME_STATS=1` 观察：骨架首帧 layout 0ms、paint 387–641ms、present 254ms（CPU 绘制，首次初始化开销），第二帧仅 13.6ms。
 - 可见首帧（`OnReadyToShow`）2.7–3.1s；一次 8s 运行的进程总 CPU 仅 0.547s，wall 时间主要被系统调度与 DWM 合成等待拉长，8s 内尚未收到 `OnReadyToShow`。当前机器无法在低于 100% 并发负载下取得可信的冷启动 wall 数值。
 - 结论：可控制部分（项目加载、字体、完整 UI 构建）已全部移出首帧前；剩余耗时集中在 mygo 的 `NewWindow` 原生窗口创建、首次 CPU 绘制与 `internal/windows/surface.go` 的 DWM `awaitComposition`/uncloak 展示路径，不属于 Orbit 业务代码。冷启动 ≤300ms 目标在当前 Celeron J4025 + 高并发环境下仍未达标，需在空闲机器/更快 CPU 上复测，或从 mygo 层优化窗口展示路径。
+
+## 2026-12-27 搜索与大文件预览（NixOS，Ryzen 5 5600U）
+
+使用 Go 1.27.4、`CGO_ENABLED=0` 对比本地提交 `1ff560c` 与优化后的工作树。下表取优化前 3 次、优化后 5 次运行的中位数。耗时包含临时目录中的文件读取，受文件系统缓存和负载影响。
+
+| 基准 | 优化前 | 优化后 | 每次分配字节数（前 → 后） |
+|---|---:|---:|---:|
+| BenchmarkSearchProject1000（1000 个文件，最多 500 条） | 5.18 ms | 2.14 ms | 4,470,960 → 444,913 |
+| BenchmarkServiceSearch（100 个文件，100 条） | 2.15 ms | 0.70 ms | 2,003,254 → 384,564 |
+
+```bash
+go test ./internal/core ./internal/orbit -run '^$' -bench 'SearchProject1000|ServiceSearch' -benchmem -count=5
+go run . --bench
+```
+
+编辑器打开 100 MiB 文件时最多读取前 16 MiB，截断时优先保留完整行。完整读取仍由 `Service.ReadFile` 提供。
+本机一次 `--bench` 运行中，读取和生成预览文本用时 8.1 ms，建立编辑器缓冲用时 7.8 ms。此项计时包含预览文本处理，堆采样时保留编辑器缓冲的引用。

@@ -26,13 +26,13 @@ func RunBench(out io.Writer) error {
 	defer os.RemoveAll(tmp)
 	proj := filepath.Join(tmp, "medium")
 	line := "var filler = \"abcdefghijklmnopqrstuvwxyz\"\n"
+	body := []byte(strings.Repeat(line, 80) + "// needle\n")
 	for i := 0; i < 1000; i++ {
 		dir := filepath.Join(proj, "pkg", fmt.Sprintf("dir%02d", i/25))
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return err
 		}
-		body := strings.Repeat(line, 80) + "// needle\n"
-		if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("file%03d.go", i)), []byte(body), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("file%03d.go", i)), body, 0o644); err != nil {
 			return err
 		}
 	}
@@ -44,10 +44,10 @@ func RunBench(out io.Writer) error {
 	svc := orbit.New()
 	svc.SetUserDataDir(tmp)
 	t0 := time.Now()
-	if _, err := svc.OpenProject(proj); err != nil {
+	st, err := svc.OpenProject(proj)
+	if err != nil {
 		return err
 	}
-	st := svc.Bootstrap()
 	bootstrapMs := float64(time.Since(t0).Microseconds()) / 1000
 	runtime.GC()
 	var afterProject runtime.MemStats
@@ -75,12 +75,12 @@ func RunBench(out io.Writer) error {
 	}
 
 	t0 = time.Now()
-	info, err := svc.ReadFile(bigPath)
-	readMs := float64(time.Since(t0).Microseconds()) / 1000
+	info, err := svc.ReadEditorFile(bigPath)
 	if err != nil {
 		return err
 	}
-	displayText, truncated := largeFileText(info.Text)
+	displayText, truncated := editorText(info)
+	readMs := float64(time.Since(t0).Microseconds()) / 1000
 	t0 = time.Now()
 	bigBuf := editor.NewBuffer(displayText)
 	bufMs := float64(time.Since(t0).Microseconds()) / 1000
@@ -103,11 +103,11 @@ func RunBench(out io.Writer) error {
 	fmt.Fprintf(out, "  Tree/Bootstrap: %.1f ms (top-level=%d, files=%d)\n", bootstrapMs, len(st.Tree), countTreeFiles(st.Tree))
 	fmt.Fprintf(out, "  Search (1000 files): %.1f ms (hits=%d)\n", searchMs, len(hits))
 	fmt.Fprintf(out, "  Heap after project open: %.1f MB\n", float64(afterProject.HeapAlloc-before.HeapAlloc)/(1<<20))
-	fmt.Fprintf(out, "  100 MB file read: %.1f ms (large=%v, preview truncated=%v)\n", readMs, info.Large, truncated)
+	fmt.Fprintf(out, "  100 MB file preview read: %.1f ms (large=%v, preview truncated=%v)\n", readMs, info.Large, truncated)
 	fmt.Fprintf(out, "  Editor buffer create (preview): %.1f ms (open total %.1f ms)\n", bufMs, readMs+bufMs)
 	fmt.Fprintf(out, "  Heap after 100 MB open: %.1f MB\n", float64(afterBig.HeapAlloc-afterProject.HeapAlloc)/(1<<20))
 	fmt.Fprintf(out, "  Buffer edit latency (4000 lines): %.1f us/edit\n", inputUs)
-	_ = bigBuf
+	runtime.KeepAlive(bigBuf)
 	return nil
 }
 

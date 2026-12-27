@@ -9,79 +9,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
-
-	"orbit/internal/core"
 )
-
-// GitDetailed is the source-control panel state: staged and unstaged changes
-// plus untracked files, each with its porcelain status code.
-type GitDetailed struct {
-	IsGit     bool      `json:"isGit"`
-	Branch    string    `json:"branch"`
-	Staged    []GitFile `json:"staged"`
-	Unstaged  []GitFile `json:"unstaged"`
-	Untracked []GitFile `json:"untracked"`
-}
-
-// GitStatusDetailed returns the full working-tree status of the open project.
-func (s *Service) GitStatusDetailed() GitDetailed {
-	s.mu.RLock()
-	root := s.root
-	s.mu.RUnlock()
-	if root == "" {
-		return GitDetailed{}
-	}
-	return s.cachedGitDetailed(root)
-}
-
-func gitStatusDetailed(root string) GitDetailed {
-	if root == "" {
-		return GitDetailed{}
-	}
-	out, statusOK, branchOut, branchOK := gitRunPair(root, 5*time.Second,
-		[]string{"status", "--porcelain=v1", "-uall"},
-		[]string{"rev-parse", "--abbrev-ref", "HEAD"})
-	if !statusOK {
-		return GitDetailed{}
-	}
-	d := GitDetailed{IsGit: true}
-	if branchOK {
-		d.Branch = strings.TrimSpace(branchOut)
-	}
-	for _, raw := range strings.Split(out, "\n") {
-		line := strings.TrimRight(raw, "\r")
-		if len(line) < 4 {
-			continue
-		}
-		x, y := line[0], line[1]
-		p := line[3:]
-		if i := strings.Index(p, " -> "); i >= 0 {
-			p = p[i+4:]
-		}
-		p = unquoteGitPath(p)
-		if p == "" {
-			continue
-		}
-		f := GitFile{
-			Path:   filepath.Join(root, filepath.FromSlash(p)),
-			Rel:    filepath.ToSlash(p),
-			Status: string([]byte{x, y}),
-		}
-		if x == '?' && y == '?' {
-			d.Untracked = append(d.Untracked, f)
-			continue
-		}
-		if x != ' ' && x != '?' {
-			d.Staged = append(d.Staged, f)
-		}
-		if y != ' ' && y != '?' {
-			d.Unstaged = append(d.Unstaged, f)
-		}
-	}
-	return d
-}
 
 // GitStage adds the given relative path (or all changes when rel is empty)
 // to the index.
@@ -275,77 +204,16 @@ func inGitRepo(root string) bool {
 	}
 }
 
-// gitStatusSnapshot mirrors core.Git (branch + changed paths) while running
-// rev-parse and status concurrently.
-func gitStatusSnapshot(root string) core.GitStatus {
-	var st core.GitStatus
-	if root == "" {
-		return st
-	}
-	branchOut, branchOK, statusOut, statusOK := gitRunPair(root, 0,
-		[]string{"rev-parse", "--abbrev-ref", "HEAD"},
-		[]string{"status", "--porcelain=v1", "-uall"})
-	if !branchOK {
-		return st
-	}
-	st.Branch = strings.TrimSpace(branchOut)
-	if !statusOK {
-		return st
-	}
-	for _, raw := range strings.Split(statusOut, "\n") {
-		line := strings.TrimRight(raw, "\r")
-		if len(line) < 4 {
-			continue
-		}
-		p := line[3:]
-		if i := strings.Index(p, " -> "); i >= 0 {
-			p = p[i+4:]
-		}
-		p = unquoteGitPath(p)
-		if p == "" {
-			continue
-		}
-		st.Changed = append(st.Changed, filepath.ToSlash(p))
-	}
-	return st
-}
-
 // gitRun runs git in root and returns its stdout when it exits cleanly.
 func gitRun(root string, timeout time.Duration, args ...string) (string, bool) {
 	if !inGitRepo(root) {
 		return "", false
 	}
-	return gitRunNoCheck(root, timeout, args...)
-}
-
-func gitRunNoCheck(root string, timeout time.Duration, args ...string) (string, bool) {
 	out, _, err := gitRunCtxErr(context.Background(), root, timeout, args...)
 	if err != nil {
 		return "", false
 	}
 	return out, true
-}
-
-// gitRunPair runs two independent read-only git commands in parallel after
-// a single repository check. A non-positive timeout runs without a deadline.
-func gitRunPair(root string, timeout time.Duration, argsA, argsB []string) (string, bool, string, bool) {
-	if !inGitRepo(root) {
-		return "", false, "", false
-	}
-	var aOut, bOut string
-	var aOK, bOK bool
-	var wg sync.WaitGroup
-	wg.Add(2)
-	core.Go("orbit: git pair A", func() {
-		defer wg.Done()
-		aOut, aOK = gitRunNoCheck(root, timeout, argsA...)
-	})
-	core.Go("orbit: git pair B", func() {
-		defer wg.Done()
-		bOut, bOK = gitRunNoCheck(root, timeout, argsB...)
-	})
-	wg.Wait()
-	return aOut, aOK, bOut, bOK
 }
 
 // gitRunErr runs git in root and returns stdout, stderr and the error.
@@ -385,17 +253,6 @@ func gitRunCtxErr(ctx context.Context, root string, timeout time.Duration, args 
 	return stdout.String(), stderr.String(), nil
 }
 
-// unquoteGitPath undoes git's C-style quoting for unusual path names.
-func unquoteGitPath(p string) string {
-	p = strings.TrimSpace(p)
-	if len(p) >= 2 && p[0] == '"' && p[len(p)-1] == '"' {
-		if u, err := strconv.Unquote(p); err == nil {
-			return u
-		}
-	}
-	return p
-}
-
 // GitCommitInfo is one entry of the recent commit history.
 type GitCommitInfo struct {
 	Hash    string   `json:"hash"`
@@ -423,11 +280,7 @@ func (s *Service) GitBranches() ([]string, string) {
 			branches = append(branches, l)
 		}
 	}
-	cur := ""
-	if c, ok := gitRun(root, 5*time.Second, "rev-parse", "--abbrev-ref", "HEAD"); ok {
-		cur = strings.TrimSpace(c)
-	}
-	return branches, cur
+	return branches, s.cachedGit(root).detailed.Branch
 }
 
 // GitCheckout switches to an existing local branch.

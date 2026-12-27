@@ -5,7 +5,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"strings"
 	"testing"
 
 	"orbit/internal/core"
@@ -26,70 +25,6 @@ func writeTestFile(t *testing.T, path, body string) {
 	}
 	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 		t.Fatal(err)
-	}
-}
-
-func searchTestProject(t *testing.T) string {
-	t.Helper()
-	dir := t.TempDir()
-	writeTestFile(t, filepath.Join(dir, "a.txt"), "Alpha alpha ALPHA\nwhole alpha!\nalpha beta alpha\n")
-	writeTestFile(t, filepath.Join(dir, "b.txt"), "alpha\r\nalphabet\r\n")
-	writeTestFile(t, filepath.Join(dir, ".hidden.txt"), "alpha\n")
-	writeTestFile(t, filepath.Join(dir, "node_modules", "skip.txt"), "alpha\n")
-	writeTestFile(t, filepath.Join(dir, "dist", "skip.txt"), "alpha\n")
-	writeTestFile(t, filepath.Join(dir, ".idea", "skip.txt"), "alpha\n")
-	writeTestFile(t, filepath.Join(dir, ".git", "skip.txt"), "alpha\n")
-	if err := os.WriteFile(filepath.Join(dir, "bin.dat"), []byte("alpha\x00binary"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	writeTestFile(t, filepath.Join(dir, "large.txt"), strings.Repeat("x", searchMaxFileSize+1)+"alpha\n")
-	for i := 0; i < 12; i++ {
-		name := filepath.Join(dir, "pkg", "dir"+string(rune('a'+i%4)), "file"+string(rune('a'+i))+".go")
-		writeTestFile(t, name, "package p\n// alpha\nfunc alpha() {}\n")
-	}
-	return dir
-}
-
-func TestSearchProjectMatchesCore(t *testing.T) {
-	dir := searchTestProject(t)
-	queries := []struct {
-		query string
-		opts  core.SearchOptions
-	}{
-		{"alpha", core.SearchOptions{}},
-		{"alpha", core.SearchOptions{CaseSensitive: true}},
-		{"alpha", core.SearchOptions{WholeWord: true}},
-		{"alpha", core.SearchOptions{WholeWord: true, CaseSensitive: true}},
-		{"alpha|beta", core.SearchOptions{Regex: true}},
-		{"alp.ha", core.SearchOptions{Regex: true}},
-		{"alpha|beta", core.SearchOptions{Regex: true, WholeWord: true}},
-		{"ALPHA", core.SearchOptions{}},
-		{"alpha", core.SearchOptions{Regex: true}},
-		{"(", core.SearchOptions{Regex: true}},
-		{"", core.SearchOptions{}},
-	}
-	for _, tc := range queries {
-		for _, max := range []int{0, 1, 3, 5, 500} {
-			want := core.SearchWith(dir, tc.query, tc.opts, max)
-			got := searchProject(dir, tc.query, tc.opts, max)
-			if !reflect.DeepEqual(got, want) {
-				t.Fatalf("searchProject(%q, %+v, max=%d) = %#v, want %#v", tc.query, tc.opts, max, got, want)
-			}
-			if tc.query == "" {
-				continue
-			}
-			re := compileSearchRegex(tc.query, tc.opts)
-			if re == nil {
-				if got != nil {
-					t.Fatalf("searchProject(%q, %+v) = %#v for invalid regex, want nil", tc.query, tc.opts, got)
-				}
-				continue
-			}
-			parallel := searchProjectParallel(dir, absRoot(dir), re, max, 4)
-			if !reflect.DeepEqual(parallel, want) {
-				t.Fatalf("searchProjectParallel(%q, %+v, max=%d) = %#v, want %#v", tc.query, tc.opts, max, parallel, want)
-			}
-		}
 	}
 }
 
@@ -259,8 +194,8 @@ func TestServiceGitCachesAndSnapshotParity(t *testing.T) {
 	if head, ok := svc.GitHeadFile("file.txt"); !ok || head != "v1\n" {
 		t.Fatalf("initial GitHeadFile = %q, %v", head, ok)
 	}
-	if want := core.Git(dir); !reflect.DeepEqual(gitStatusSnapshot(dir), want) {
-		t.Fatalf("gitStatusSnapshot = %+v, want %+v", gitStatusSnapshot(dir), want)
+	if want := core.Git(dir); !reflect.DeepEqual(readGitStatus(dir).summary, want) {
+		t.Fatalf("gitStatusSnapshot = %+v, want %+v", readGitStatus(dir).summary, want)
 	}
 
 	if err := svc.SaveFile(path, "v2\n"); err != nil {
@@ -274,8 +209,8 @@ func TestServiceGitCachesAndSnapshotParity(t *testing.T) {
 	if info := svc.Git(); len(info.Changed) != 1 || info.Changed[0].Rel != "file.txt" {
 		t.Fatalf("Git() after save = %+v", info)
 	}
-	if want := core.Git(dir); !reflect.DeepEqual(gitStatusSnapshot(dir), want) {
-		t.Fatalf("gitStatusSnapshot after save = %+v, want %+v", gitStatusSnapshot(dir), want)
+	if want := core.Git(dir); !reflect.DeepEqual(readGitStatus(dir).summary, want) {
+		t.Fatalf("gitStatusSnapshot after save = %+v, want %+v", readGitStatus(dir).summary, want)
 	}
 	if head, ok := svc.GitHeadFile("file.txt"); !ok || head != "v1\n" {
 		t.Fatalf("GitHeadFile after save = %q, %v", head, ok)
@@ -306,8 +241,8 @@ func TestServiceGitCachesAndSnapshotParity(t *testing.T) {
 	if info := svc.Git(); len(info.Changed) != 0 || info.Branch == "" {
 		t.Fatalf("Git() after commit = %+v", info)
 	}
-	if want := core.Git(dir); !reflect.DeepEqual(gitStatusSnapshot(dir), want) {
-		t.Fatalf("gitStatusSnapshot after commit = %+v, want %+v", gitStatusSnapshot(dir), want)
+	if want := core.Git(dir); !reflect.DeepEqual(readGitStatus(dir).summary, want) {
+		t.Fatalf("gitStatusSnapshot after commit = %+v, want %+v", readGitStatus(dir).summary, want)
 	}
 }
 

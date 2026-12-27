@@ -1,11 +1,9 @@
 // Package orbit is the backend of the Orbit IDE: it exposes the workspace,
-// files, git, search, diagnostics and command-runner services to the
-// TypeScript frontend through mygo bindings.
+// files, git, search, diagnostics and command-runner services to the native Go UI.
 package orbit
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -26,7 +24,6 @@ import (
 	"orbit/internal/core"
 	"orbit/internal/core/lsp"
 	"orbit/internal/lang"
-	"orbit/internal/textenc"
 )
 
 // Recent is one entry of the welcome screen's recent-project list.
@@ -63,30 +60,6 @@ type State struct {
 	Version  string      `json:"version"`
 	Platform string      `json:"platform"`
 }
-
-// FileInfo is an opened text file.
-type FileInfo struct {
-	Path  string `json:"path"`
-	Rel   string `json:"rel"`
-	Name  string `json:"name"`
-	Lang  string `json:"lang"`
-	Text  string `json:"text"`
-	Lines int    `json:"lines"`
-	// Encoding is the detected file encoding used to decode Text and restore
-	// it on save (UTF-8, UTF-8 with BOM, UTF-16 LE/BE, GBK, ...).
-	Encoding string `json:"encoding,omitempty"`
-	// Large marks files opened in read-only, unhighlighted mode so that a
-	// 100 MB log or SQL dump still opens within the Phase 0 budget.
-	Large bool `json:"large,omitempty"`
-}
-
-const (
-	// LargeFileThreshold is the size beyond which files open read-only and
-	// skip syntax highlighting, LSP sync and git gutter computation.
-	LargeFileThreshold = 8 << 20
-	// MaxFileBytes is the hard cap for opening a text file in the editor.
-	MaxFileBytes = 128 << 20
-)
 
 // IssueInfo is one diagnostic.
 type IssueInfo struct {
@@ -143,16 +116,13 @@ type Service struct {
 	recPath string
 	home    string
 
-	cacheMu          sync.Mutex
-	cacheRoot        string
-	cacheGen         uint64
-	treeCache        []TreeEntry
-	treeValid        bool
-	gitStatusCache   core.GitStatus
-	gitStatusValid   bool
-	gitDetailedCache GitDetailed
-	gitDetailedValid bool
-	headFiles        map[string]headFileCacheEntry
+	cacheMu   sync.Mutex
+	cacheRoot string
+	cacheGen  uint64
+	treeCache []TreeEntry
+	treeValid bool
+	gitCache  *gitSnapshot
+	headFiles map[string]headFileCacheEntry
 
 	lsp *lspManager
 
@@ -395,93 +365,6 @@ func (s *Service) ClearRecent() State {
 	return s.state()
 }
 
-// ReadFile opens a text file from the project.
-func (s *Service) ReadFile(path string) (FileInfo, error) {
-	s.mu.RLock()
-	root := s.root
-	s.mu.RUnlock()
-	st, err := os.Stat(path)
-	if err != nil {
-		return FileInfo{}, err
-	}
-	if st.IsDir() {
-		return FileInfo{}, errors.New("path is a directory")
-	}
-	if st.Size() > MaxFileBytes {
-		return FileInfo{}, errors.New("file is too large to open (over 128 MB)")
-	}
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return FileInfo{}, err
-	}
-	if len(raw) > LargeFileThreshold {
-		// Large files are opened read-only without highlighting; avoid the
-		// extra decode pass and line count we never show.
-		text := string(raw)
-		if isBinaryString(text) {
-			return FileInfo{}, errors.New("binary files are not supported")
-		}
-		return FileInfo{
-			Path:     path,
-			Rel:      relForRoot(root, path),
-			Name:     filepath.Base(path),
-			Lang:     languageOf(path),
-			Text:     text,
-			Large:    true,
-			Encoding: textenc.UTF8,
-		}, nil
-	}
-	text, enc, derr := textenc.Decode(raw)
-	if derr != nil {
-		if errors.Is(derr, textenc.ErrBinary) {
-			return FileInfo{}, errors.New("binary files are not supported")
-		}
-		return FileInfo{}, derr
-	}
-	return FileInfo{
-		Path:     path,
-		Rel:      relForRoot(root, path),
-		Name:     filepath.Base(path),
-		Lang:     languageOf(path),
-		Text:     text,
-		Lines:    countLines(text),
-		Encoding: enc,
-	}, nil
-}
-
-func isBinaryString(text string) bool {
-	n := len(text)
-	if n > 8192 {
-		n = 8192
-	}
-	return strings.IndexByte(text[:n], 0) >= 0
-}
-
-// SaveFile writes UTF-8 text to path, invalidating working-tree caches.
-func (s *Service) SaveFile(path, text string) error {
-	return s.SaveFileEncoded(path, text, textenc.UTF8)
-}
-
-// SaveFileEncoded writes text using the given file encoding.
-func (s *Service) SaveFileEncoded(path, text, enc string) error {
-	data, err := textenc.Encode(text, enc)
-	if err != nil {
-		return err
-	}
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
-	if err != nil {
-		s.invalidateWorkingTreeCaches()
-		return err
-	}
-	_, werr := f.Write(data)
-	cerr := f.Close()
-	s.invalidateWorkingTreeCaches()
-	if werr != nil {
-		return werr
-	}
-	return cerr
-}
-
 // CreateFile creates a new empty file in dir and returns the refreshed state.
 func (s *Service) CreateFile(dir, name string) (State, error) {
 	name = strings.TrimSpace(name)
@@ -544,41 +427,6 @@ func (s *Service) Delete(path string) (State, error) {
 	return s.state(), nil
 }
 
-// Search runs a full-text search in the open project.
-func (s *Service) Search(query string, caseSensitive bool) []SearchHit {
-	return s.SearchWith(query, SearchOptions{CaseSensitive: caseSensitive})
-}
-
-// SearchOptions mirrors core.SearchOptions over the wire.
-type SearchOptions struct {
-	CaseSensitive bool `json:"caseSensitive"`
-	WholeWord     bool `json:"wholeWord"`
-	Regex         bool `json:"regex"`
-}
-
-// SearchWith runs a project-wide text search with regex / whole-word options.
-func (s *Service) SearchWith(query string, opts SearchOptions) []SearchHit {
-	return s.searchCore(query, core.SearchOptions{CaseSensitive: opts.CaseSensitive, WholeWord: opts.WholeWord, Regex: opts.Regex})
-}
-
-func (s *Service) searchCore(query string, opts core.SearchOptions) []SearchHit {
-	s.mu.RLock()
-	root := s.root
-	s.mu.RUnlock()
-	if root == "" {
-		return []SearchHit{}
-	}
-	hits := searchProject(root, query, opts, 500)
-	out := make([]SearchHit, 0, len(hits))
-	for _, h := range hits {
-		out = append(out, SearchHit{
-			Path: h.Path, Rel: h.Rel, Line: h.Line, Col: h.Col,
-			Text: h.Text, MatchStart: h.MatchStart, MatchEnd: h.MatchEnd,
-		})
-	}
-	return out
-}
-
 // Diagnostics parses the given Go source and returns syntax errors.
 func (s *Service) Diagnostics(path, text string) []IssueInfo {
 	s.mu.RLock()
@@ -620,13 +468,6 @@ func (s *Service) Git() GitInfo {
 		return GitInfo{}
 	}
 	return gitInfoFromStatus(root, s.cachedGitStatus(root))
-}
-
-func gitInfo(root string) GitInfo {
-	if root == "" {
-		return GitInfo{}
-	}
-	return gitInfoFromStatus(root, gitStatusSnapshot(root))
 }
 
 func gitInfoFromStatus(root string, st core.GitStatus) GitInfo {
@@ -800,14 +641,6 @@ func (s *Service) HostLabels() map[string]string {
 		"mod":   map[bool]string{true: "⌘", false: "Ctrl"}[runtime.GOOS == "darwin"],
 		"label": map[bool]string{true: "macOS", false: map[bool]string{true: "Windows", false: "Linux"}[runtime.GOOS == "windows"]}[runtime.GOOS == "darwin"],
 	}
-}
-
-func isBinary(data []byte) bool {
-	n := len(data)
-	if n > 8192 {
-		n = 8192
-	}
-	return bytes.IndexByte(data[:n], 0) >= 0
 }
 
 func countLines(text string) int {

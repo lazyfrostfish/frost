@@ -510,22 +510,7 @@ func (a *App) copyActivePath() {
 
 // reloadActive re-reads the active file from disk, dropping unsaved edits.
 func (a *App) reloadActive() {
-	t := a.activeTab()
-	if t == nil {
-		return
-	}
-	info, err := a.svc.ReadFile(t.path)
-	if err != nil {
-		a.errorToast(err)
-		return
-	}
-	t.encoding = info.Encoding
-	if t.encoding == "" {
-		t.encoding = "UTF-8"
-	}
-	t.buf.Reset(info.Text)
-	a.bump()
-	a.refreshDiffBases()
+	a.reloadTab(a.activeTab())
 }
 
 // showProblems opens the problems panel and refreshes the diagnostics of

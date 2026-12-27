@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 )
 
@@ -21,20 +21,8 @@ type Node struct {
 	Children []*Node
 }
 
-// alwaysSkipDirs are directory names that are never walked into.
-var alwaysSkipDirs = map[string]bool{
-	".git":         true,
-	".idea":        true,
-	"node_modules": true,
-}
-
-// skipTreeEntry reports whether a directory entry should be hidden from the
-// workspace tree: node_modules and every dot-entry (.git, .idea, .env, ...).
 func skipTreeEntry(name string) bool {
-	if strings.HasPrefix(name, ".") {
-		return true
-	}
-	return alwaysSkipDirs[name]
+	return name == "node_modules" || strings.HasPrefix(name, ".")
 }
 
 // Scan recursively walks root and returns its directory tree.
@@ -59,38 +47,53 @@ func Scan(root string) (*Node, error) {
 
 func scanDir(dir, name string) *Node {
 	n := &Node{Name: name, Path: dir, IsDir: true}
-	entries, err := os.ReadDir(dir)
+	// File.ReadDir leaves entries unsorted. Sort once using the UI's
+	// directory-first order, folding each name only once.
+	f, err := os.Open(dir)
 	if err != nil {
-		// An unreadable subdirectory is kept as an empty directory instead
-		// of failing the whole scan.
 		return n
 	}
-	for _, e := range entries {
-		if skipTreeEntry(e.Name()) {
-			continue
-		}
-		child := &Node{Name: e.Name(), Path: filepath.Join(dir, e.Name()), IsDir: e.IsDir()}
-		if child.IsDir {
-			child = scanDir(child.Path, e.Name())
-		}
-		n.Children = append(n.Children, child)
+	entries, err := f.ReadDir(-1)
+	f.Close()
+	if err != nil {
+		return n
 	}
-	sortNodes(n.Children)
-	return n
-}
-
-func sortNodes(nodes []*Node) {
-	sort.SliceStable(nodes, func(i, j int) bool {
-		a, b := nodes[i], nodes[j]
-		if a.IsDir != b.IsDir {
-			return a.IsDir
+	type entry struct {
+		name, folded string
+		dir          bool
+	}
+	visible := make([]entry, 0, len(entries))
+	for _, e := range entries {
+		name := e.Name()
+		if !skipTreeEntry(name) {
+			visible = append(visible, entry{name, strings.ToLower(name), e.IsDir()})
 		}
-		la, lb := strings.ToLower(a.Name), strings.ToLower(b.Name)
-		if la != lb {
-			return la < lb
+	}
+	slices.SortFunc(visible, func(a, b entry) int {
+		if a.dir != b.dir {
+			if a.dir {
+				return -1
+			}
+			return 1
 		}
-		return a.Name < b.Name
+		if a.folded != b.folded {
+			return strings.Compare(a.folded, b.folded)
+		}
+		return strings.Compare(a.name, b.name)
 	})
+	if len(visible) == 0 {
+		return n
+	}
+	n.Children = make([]*Node, len(visible))
+	for i, e := range visible {
+		path := filepath.Join(dir, e.name)
+		if e.dir {
+			n.Children[i] = scanDir(path, e.name)
+		} else {
+			n.Children[i] = &Node{Name: e.name, Path: path}
+		}
+	}
+	return n
 }
 
 // Flatten returns the subtree in depth-first pre-order, starting with n

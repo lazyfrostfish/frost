@@ -273,16 +273,11 @@ var (
 	// settingsOpenSig mirrors the App's settingsOpen signal so code without
 	// an App (tests, helpers) can ask whether the dialog is on screen.
 	settingsOpenSig *ui.Signal[bool]
-	// settingsLoading keeps the shimmering placeholder on screen until the
-	// first frame of the settings work settles, so the panel never flashes
-	// half-built rows.
-	settingsLoading = ui.NewSignal(true)
 
 	settingsViewApp   *App
 	settingsLspSynced bool
 	settingsLspBusy   bool
 	settingsLoadingMu sync.Mutex
-	settingsLoadEpoch int
 
 	settingsFileMu sync.Mutex
 	settingsFile   string

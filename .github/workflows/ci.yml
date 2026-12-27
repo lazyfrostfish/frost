@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Keep the new toolchain cache off the limited default caches; not critical.
+  CGO_ENABLED: "0"
   GOFLAGS: -mod=readonly
 
 jobs:
@@ -46,19 +46,13 @@ jobs:
       # desktop targets). Building with CGO disabled works on both runners and
       # avoids requiring a C toolchain (gcc/mingw) in CI.
       - name: Build
-        env:
-          CGO_ENABLED: "0"
         run: go build ./...
 
       - name: Vet
-        env:
-          CGO_ENABLED: "0"
         run: go vet ./...
 
       - name: Test
-        env:
-          CGO_ENABLED: "0"
-        run: go test ./... -count=1
+        run: go test ./... -count=1 -vet=off  # Full vet already ran above.
 
   build:
     name: build (${{ matrix.goos }}/${{ matrix.goarch }})
@@ -100,9 +94,8 @@ jobs:
       - name: Build
         shell: bash
         env:
-          # Keep this job pure Go so no C toolchain (gcc/mingw/windres) is
-          # needed on the runner.
-          CGO_ENABLED: "0"
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
         run: |
           # This job is pure Go (CGO disabled). Go only links orbit_windows_amd64.syso
           # for windows/amd64 targets, so Linux/macOS builds ignore it, and the

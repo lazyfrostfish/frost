@@ -59,3 +59,30 @@ func TestReadFileTooLarge(t *testing.T) {
 		t.Fatalf("expected too large error, got %v", err)
 	}
 }
+
+func TestEditorPreviewKeepsFullReadAvailable(t *testing.T) {
+	svc := newTestService(t)
+	path := filepath.Join(t.TempDir(), "large.log")
+	writeTestFile(t, path, strings.Repeat("x", PreviewBytes)+"tail")
+	preview, err := svc.ReadEditorFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !preview.Large || preview.Size != PreviewBytes+4 || len(preview.Text) != PreviewBytes {
+		t.Fatalf("large=%v size=%d preview=%d", preview.Large, preview.Size, len(preview.Text))
+	}
+	full, err := svc.ReadFile(path)
+	if err != nil || full.Text != preview.Text+"tail" {
+		t.Fatalf("full length=%d err=%v", len(full.Text), err)
+	}
+}
+
+func TestReadEditorFileSmall(t *testing.T) {
+	svc := newTestService(t)
+	path := filepath.Join(t.TempDir(), "sample.go")
+	writeTestFile(t, path, "package sample\n")
+	info, err := svc.ReadEditorFile(path)
+	if err != nil || info.Large || info.Text != "package sample\n" || info.Lines != 1 {
+		t.Fatalf("info=%+v err=%v", info, err)
+	}
+}

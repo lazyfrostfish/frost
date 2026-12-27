@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"orbit/internal/orbit"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -86,18 +88,29 @@ func (a *App) mountGlobalSearch() {
 				s.Padding(0), s.Gap(0), s.Radius(14), s.Background(cPopup), s.BorderWidth(1),
 				s.BorderColor(cBorderStrong), s.Shadow(s.BoxShadow{X: 0, Y: 18, Blur: 48, Spread: -8, Color: s.RGBA(0, 0, 0, 0.6)}),
 				s.Overflow(s.Clip), dialogMotion)
-		ui.Watch(globalSearchOpen.Get, func(open, _ bool) {
-			if !open {
-				gsQuery.Set("")
+		search := newTextSearch()
+		ui.OnCleanup(search.stop)
+		type request struct{ root, query string }
+		ui.Watch(func() request {
+			cat := gsCategory.Get()
+			project := a.project.Get()
+			if !globalSearchOpen.Get() || (cat != "all" && cat != "text") || project == nil || a.projectLoading.Get() {
+				return request{}
 			}
+			return request{project.Root, gsQuery.Get()}
+		}, func(req, _ request) {
+			search.start(a.svc, req.query, a.searchOptions(), 10)
 		})
-		safeEffect(func() {
-			q := gsQuery.Get()
-			if globalSearchOpen.Peek() {
-				a.searchQuery.Set(q)
-				a.search()
-			}
-		})
+		ui.Watch(gsQuery.Get, func(_, _ string) { gsSel.Set(0) })
+		// Text matches arrive asynchronously. Keep file and symbol ranking
+		// independent so they are computed only once per query.
+		local := ui.NewMemoFunc(func() []globalSearchResult {
+			return a.globalSearchResults(gsQuery.Get(), gsCategory.Get())
+		}, func(_, _ []globalSearchResult) bool { return false })
+		results := ui.NewMemoFunc(func() []globalSearchResult {
+			rows := local.Get()
+			return a.withTextResults(rows[:len(rows):len(rows)], gsCategory.Get(), search.hits.Get())
+		}, func(_, _ []globalSearchResult) bool { return false })
 
 		var input *ui.TextInputElement
 		field := ui.Row().Style(s.Width(s.Fill), s.PaddingLeft(16), s.PaddingRight(12), s.PaddingTop(13), s.PaddingBottom(13),
@@ -106,7 +119,7 @@ func (a *App) mountGlobalSearch() {
 				iconEl("search", 18, cTextMuted)
 				input = ui.TextInput(gsQuery).
 					Placeholder("搜索文件、符号、命令或文本…（Esc 关闭）").
-					OnSubmit(func() { a.chooseGlobalSearch(gsSel.Peek()) })
+					OnSubmit(func() { chooseGlobalSearch(results.Peek(), gsSel.Peek()) })
 				input.Style(s.Grow(1), s.MinWidth(0), s.Height(28), s.Padding(0), s.Background(s.Transparent),
 					s.BorderWidth(0), s.FontSize(15), s.TextColor(cText))
 				input.Label("全局搜索").Focus()
@@ -123,10 +136,10 @@ func (a *App) mountGlobalSearch() {
 			}
 			switch k.Key {
 			case ui.KeyDown:
-				a.stepGlobalSearch(1)
+				stepGlobalSearch(results.Peek(), 1)
 				return true
 			case ui.KeyUp:
-				a.stepGlobalSearch(-1)
+				stepGlobalSearch(results.Peek(), -1)
 				return true
 			}
 			return false
@@ -167,73 +180,76 @@ func (a *App) mountGlobalSearch() {
 				}
 				ui.Spacer().Style(s.Grow(1))
 				ui.Text(func() string {
-					gsQuery.Get()
-					return fmt.Sprintf("%d 个结果", len(a.globalSearchResults(gsQuery.Peek(), gsCategory.Peek())))
+					return fmt.Sprintf("%d 个结果", len(results.Get()))
 				}).Style(s.FontSize(11), s.TextColor(cTextFaint))
 			})
 		ui.Box().Style(s.Height(1), s.Width(s.Fill), s.Background(cBorderSubtle))
 
 		ui.ScrollView().Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0), s.Background(cPopup)).Children(func() {
-			ui.Dynamic(func() {
-				q := gsQuery.Get()
-				cat := gsCategory.Get()
-				sel := gsSel.Get()
-				rows := a.globalSearchResults(q, cat)
-				if len(rows) == 0 {
-					ui.Column().Style(s.Width(s.Fill), s.PaddingY(42), s.Gap(8), s.Align(s.Center)).Children(func() {
-						iconEl("search", 24, cTextFaint)
-						ui.Text("没有匹配的结果").Style(s.FontSize(12.5), s.FontWeight(s.Medium), s.TextColor(cTextSecond))
-						ui.Text("试试文件名、符号名、命令关键词或项目文本").Style(s.FontSize(11.5), s.TextColor(cTextFaint))
-					})
-					return
-				}
-				if sel < 0 || sel >= len(rows) {
-					sel = 0
-				}
-				ui.Column().Style(s.Width(s.Fill), s.Padding(6), s.Gap(1)).Children(func() {
+			ui.Show(func() bool { return len(results.Get()) == 0 }, func() {
+				ui.Column().Style(s.Width(s.Fill), s.PaddingY(42), s.Gap(8), s.Align(s.Center)).Children(func() {
+					iconEl("search", 24, cTextFaint)
+					ui.Text("没有匹配的结果").Style(s.FontSize(12.5), s.FontWeight(s.Medium), s.TextColor(cTextSecond))
+					ui.Text("试试文件名、符号名、命令关键词或项目文本").Style(s.FontSize(11.5), s.TextColor(cTextFaint))
+				})
+			})
+			// Compare only visible data. Actions are closures, so look them up
+			// from the current result list when a row is clicked.
+			type row struct {
+				index                     int
+				title, detail, icon, path string
+				line                      int
+			}
+			ui.Column().Style(s.Width(s.Fill), s.Padding(6), s.Gap(1)).Children(func() {
+				ui.For(func() []row {
+					rows := results.Get()
+					out := make([]row, len(rows))
 					for i, r := range rows {
-						i, r := i, r
-						ui.Row().
-							Style(s.Width(s.Fill), s.Height(40), s.Radius(7), s.PaddingLeft(10), s.PaddingRight(10), s.Gap(9), s.Align(s.Center),
-								s.Cursor(s.CursorPointer), s.Position(s.Relative),
-								s.Dynamic(func() s.Attr {
-									if i == sel {
-										return s.Of(s.Background(cSelected), s.TextColor(cTextStrong))
-									}
-									return s.Background(s.Transparent)
-								}),
-								s.Hover(s.Background(cHover)), uiMotionFast).
-							OnClick(func() { a.chooseGlobalSearch(i) }).
-							Children(func() {
-								if i == sel {
-									ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Top(7), s.Bottom(7), s.Width(2), s.Radius(1), s.Background(cAccent))
-								}
-								ui.Box().
-									Style(s.Width(26), s.Height(26), s.Radius(7), s.Background(cElev), s.BorderWidth(1), s.BorderColor(cBorderSubtle),
-										s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).
-									Children(func() { iconEl(r.icon, 14, cTextSecond) })
-								ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-									ui.Text(r.title).Style(s.FontSize(12.5), s.FontWeight(s.Medium), s.TextColor(cTextStrong), s.NoWrap(true), s.Ellipsis("…"))
-									if r.detail != "" {
-										ui.Text(r.detail).Style(s.FontSize(10.5), s.TextColor(cTextMuted), s.NoWrap(true), s.Ellipsis("…"))
-									}
-								})
-								if r.path != "" {
-									ui.Text(func() string {
-										if r.line > 0 {
-											return fmt.Sprintf("%s:%d", r.path, r.line)
-										}
-										return r.path
-									}()).Style(s.FontSize(10.5), s.TextColor(cTextFaint), s.NoWrap(true), s.Ellipsis("…"), s.MaxWidth(240))
-								}
-								ui.Text(func() string {
-									if i == sel {
-										return "Enter"
-									}
-									return ""
-								}()).Style(s.FontSize(9.5), s.Font(cMonoSetting()), s.TextColor(cTextFaint), s.Width(32), s.Shrink(0))
-							})
+						out[i] = row{i, r.title, r.detail, r.icon, r.path, r.line}
 					}
+					return out
+				}, func(r row) int { return r.index }, func(r row) {
+					i := r.index
+					ui.Row().
+						Style(s.Width(s.Fill), s.Height(40), s.Radius(7), s.PaddingLeft(10), s.PaddingRight(10), s.Gap(9), s.Align(s.Center),
+							s.Cursor(s.CursorPointer), s.Position(s.Relative),
+							s.Dynamic(func() s.Attr {
+								if i == gsSel.Get() {
+									return s.Of(s.Background(cSelected), s.TextColor(cTextStrong))
+								}
+								return s.Background(s.Transparent)
+							}),
+							s.Hover(s.Background(cHover)), uiMotionFast).
+						OnClick(func() { chooseGlobalSearch(results.Peek(), i) }).
+						Children(func() {
+							ui.Show(func() bool { return i == gsSel.Get() }, func() {
+								ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Top(7), s.Bottom(7), s.Width(2), s.Radius(1), s.Background(cAccent))
+							})
+							ui.Box().
+								Style(s.Width(26), s.Height(26), s.Radius(7), s.Background(cElev), s.BorderWidth(1), s.BorderColor(cBorderSubtle),
+									s.Align(s.Center), s.Justify(s.Center), s.Shrink(0)).
+								Children(func() { iconEl(r.icon, 14, cTextSecond) })
+							ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+								ui.Text(r.title).Style(s.FontSize(12.5), s.FontWeight(s.Medium), s.TextColor(cTextStrong), s.NoWrap(true), s.Ellipsis("…"))
+								if r.detail != "" {
+									ui.Text(r.detail).Style(s.FontSize(10.5), s.TextColor(cTextMuted), s.NoWrap(true), s.Ellipsis("…"))
+								}
+							})
+							if r.path != "" {
+								ui.Text(func() string {
+									if r.line > 0 {
+										return fmt.Sprintf("%s:%d", r.path, r.line)
+									}
+									return r.path
+								}()).Style(s.FontSize(10.5), s.TextColor(cTextFaint), s.NoWrap(true), s.Ellipsis("…"), s.MaxWidth(240))
+							}
+							ui.Text(func() string {
+								if i == gsSel.Get() {
+									return "Enter"
+								}
+								return ""
+							}).Style(s.FontSize(9.5), s.Font(cMonoSetting()), s.TextColor(cTextFaint), s.Width(32), s.Shrink(0))
+						})
 				})
 			})
 		})
@@ -256,8 +272,7 @@ func cMonoSetting() string {
 }
 
 // stepGlobalSearch moves the selected row by delta, clamped to the results.
-func (a *App) stepGlobalSearch(delta int) {
-	rows := a.globalSearchResults(gsQuery.Peek(), gsCategory.Peek())
+func stepGlobalSearch(rows []globalSearchResult, delta int) {
 	if len(rows) == 0 {
 		return
 	}
@@ -272,8 +287,7 @@ func (a *App) stepGlobalSearch(delta int) {
 }
 
 // chooseGlobalSearch runs the result at index i and closes the popup.
-func (a *App) chooseGlobalSearch(i int) {
-	rows := a.globalSearchResults(gsQuery.Peek(), gsCategory.Peek())
+func chooseGlobalSearch(rows []globalSearchResult, i int) {
 	if i < 0 || i >= len(rows) {
 		return
 	}
@@ -291,9 +305,14 @@ func (a *App) globalSearchResults(query, cat string) []globalSearchResult {
 	var out []globalSearchResult
 	want := func(kind string) bool { return cat == "all" || cat == kind }
 
+	var entries []fileFinderEntry
+	if want("files") || (want("recent") && q == "") {
+		entries = fileFinderEntries(a.tree.Get())
+	}
+
 	// Recent/open files.
 	if want("recent") {
-		tabs := a.tabs.Peek()
+		tabs := a.tabs.Get()
 		for i := len(tabs) - 1; i >= 0; i-- {
 			t := tabs[i]
 			title := t.rel
@@ -312,7 +331,7 @@ func (a *App) globalSearchResults(query, cat string) []globalSearchResult {
 		}
 		if q == "" {
 			// With an empty query show project files at the bottom too.
-			for _, e := range fileFinderEntries(a.tree.Peek()) {
+			for _, e := range entries {
 				if len(out) >= 14 {
 					break
 				}
@@ -332,15 +351,18 @@ func (a *App) globalSearchResults(query, cat string) []globalSearchResult {
 			score int
 		}
 		var files []scored
-		for _, e := range fileFinderEntries(a.tree.Peek()) {
+		for _, e := range entries {
 			if q != "" {
 				score, ok := gsScore(e.name+" "+e.rel, terms)
 				if !ok {
 					continue
 				}
 				files = append(files, scored{e, score})
-			} else if name := strings.ToLower(e.name); len(files) < 40 {
-				files = append(files, scored{e, 1000 - len(name)})
+			} else {
+				if len(files) == 40 {
+					break
+				}
+				files = append(files, scored{e, 1000 - len(strings.ToLower(e.name))})
 			}
 		}
 		sort.SliceStable(files, func(i, j int) bool { return files[i].score > files[j].score })
@@ -359,46 +381,32 @@ func (a *App) globalSearchResults(query, cat string) []globalSearchResult {
 
 	// Workspace symbols from open tabs (and the active file's outline).
 	if want("symbols") {
-		type symHit struct {
-			t    *tab
-			sym  symbol
-			file string
-		}
-		var hits []symHit
-		for _, t := range a.tabs.Peek() {
+		count := 0
+	tabs:
+		for _, t := range a.tabs.Get() {
 			if t.large || t.buf == nil {
 				continue
 			}
 			for _, sym := range outline(t.buf.String(), t.lang) {
-				if q != "" {
-					ok := false
-					if s, yes := gsScore(sym.Name, terms); yes {
-						_ = s
-						ok = true
-					}
-					if !ok {
-						continue
-					}
+				if q != "" && !gsMatch(sym.Name, terms) {
+					continue
 				}
-				hits = append(hits, symHit{t: t, sym: sym, file: t.name})
+				out = append(out, globalSearchResult{
+					kind: "symbols", title: sym.Name, detail: t.lang + " 符号 · " + t.name,
+					path: t.rel, line: sym.Line, icon: chromeIcon(sym.Icon),
+					run: func() {
+						a.openFile(t.path)
+						if nt := a.activeTab(); nt != nil && nt.st != nil {
+							nt.st.GoTo(editor.Pos{Line: max(sym.Line-1, 0), Col: 0})
+							nt.st.Refresh()
+						}
+					},
+				})
+				count++
+				if count == 12 {
+					break tabs
+				}
 			}
-		}
-		for i, h := range hits {
-			if i >= 12 {
-				break
-			}
-			h := h
-			out = append(out, globalSearchResult{
-				kind: "symbols", title: h.sym.Name, detail: h.t.lang + " 符号 · " + h.file,
-				path: h.t.rel, line: h.sym.Line, icon: chromeIcon(h.sym.Icon),
-				run: func() {
-					a.openFile(h.t.path)
-					if nt := a.activeTab(); nt != nil && nt.st != nil {
-						nt.st.GoTo(editor.Pos{Line: max(h.sym.Line-1, 0), Col: 0})
-						nt.st.Refresh()
-					}
-				},
-			})
 		}
 	}
 
@@ -435,9 +443,11 @@ func (a *App) globalSearchResults(query, cat string) []globalSearchResult {
 		}
 	}
 
-	// Project text hits from the existing search service.
-	if want("text") && q != "" {
-		hits := a.searchHits.Peek()
+	return out
+}
+
+func (a *App) withTextResults(out []globalSearchResult, cat string, hits []orbit.SearchHit) []globalSearchResult {
+	if cat == "text" || cat == "all" {
 		for i, h := range hits {
 			if i >= 10 {
 				break

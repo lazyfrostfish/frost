@@ -1,4 +1,4 @@
-package orbit
+package core
 
 import (
 	"fmt"
@@ -6,8 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"orbit/internal/core"
 )
 
 // BenchmarkSearchProject1000 measures a plain (non-regex) project search over
@@ -15,15 +13,19 @@ import (
 func BenchmarkSearchProject1000(b *testing.B) {
 	dir := b.TempDir()
 	line := "var filler = \"abcdefghijklmnopqrstuvwxyz\"\n"
+	body := []byte(strings.Repeat(line, 80) + "// needle\n")
 	for i := 0; i < 1000; i++ {
 		d := filepath.Join(dir, "pkg", fmt.Sprintf("dir%02d", i/25))
-		_ = os.MkdirAll(d, 0o755)
-		body := strings.Repeat(line, 80) + "// needle\n"
-		_ = os.WriteFile(filepath.Join(d, fmt.Sprintf("file%03d.go", i)), []byte(body), 0o644)
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			b.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(d, fmt.Sprintf("file%03d.go", i)), body, 0o644); err != nil {
+			b.Fatal(err)
+		}
 	}
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		hits := searchProject(dir, "needle", core.SearchOptions{}, 500)
+		hits := SearchWith(dir, "needle", SearchOptions{}, 500)
 		if len(hits) != 500 {
 			b.Fatalf("hits=%d", len(hits))
 		}

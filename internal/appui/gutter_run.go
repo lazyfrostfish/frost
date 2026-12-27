@@ -540,25 +540,3 @@ func (a *App) runEntryForTab(t *tab) {
 	}
 	a.runWithDir(entry.Command, entry.Target, dir)
 }
-
-// saveTab saves one specific tab (used when running a file that is not the
-// active one, or before starting a run).
-func (a *App) saveTab(t *tab) {
-	if t == nil || t.buf == nil {
-		return
-	}
-	if setFormatOnSave.Peek() {
-		a.formatSync(t)
-	}
-	a.applySaveCleanups(t)
-	if err := a.svc.SaveFileEncoded(t.path, t.buf.String(), tabEncoding(t)); err != nil {
-		a.errorToast(err)
-		return
-	}
-	t.buf.MarkSaved()
-	a.bump()
-	a.lspDidSave(t)
-	a.applyLight(a.svc.Refresh())
-	a.loadDiagnostics(t.path)
-	a.refreshDiffBases()
-}

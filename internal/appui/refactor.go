@@ -149,7 +149,7 @@ func (a *App) applyRename(newName string) {
 	openTabs := append([]*tab(nil), a.tabs.Peek()...)
 	openText := make(map[string]string, len(openTabs))
 	for _, tb := range openTabs {
-		if tb.buf != nil {
+		if tb.buf != nil && !tb.large {
 			openText[tb.path] = tb.buf.Snapshot().String()
 		}
 	}
@@ -177,7 +177,7 @@ func (a *App) applyRename(newName string) {
 				}
 			}
 			if text == "" {
-				if info, err := a.svc.ReadFile(p); err == nil {
+				if info, err := a.svc.ReadEditorFile(p); err == nil && !info.Large {
 					text = info.Text
 				}
 			}
@@ -192,7 +192,7 @@ func (a *App) applyRename(newName string) {
 		}
 		postUI(func() {
 			for p, list := range edits {
-				if tb := a.tabByPath(p); tb != nil && tb.st != nil {
+				if tb := a.tabByPath(p); tb != nil && tb.st != nil && !tb.large {
 					applyLSPEdits(tb.buf, list)
 					tb.buf.MarkSaved()
 					a.lspDidSave(tb)

@@ -33,7 +33,7 @@ go run . --version
 go test ./...
 ```
 
-需要 Go 1.27+。Windows 终端使用 ConPTY（完整交互式终端）；Linux/macOS 构建提供
+需要 Go 1.27.4 或更新版本。Windows 终端使用 ConPTY（完整交互式终端）；Linux/macOS 构建提供
 基于管道的命令会话（可运行 shell 命令，不支持伪终端窗口调整）。
 
 打包产物：`scripts/build-all.ps1`（Windows）与 `scripts/build-all.sh`（Linux/macOS）
@@ -41,6 +41,29 @@ go test ./...
 压缩包与 `checksums.txt`（SHA-256）；版本可通过 `-Version` 参数或 `VERSION` 环境变量
 覆盖，并以 `-ldflags "-X orbit/internal/orbit.Version=..."` 注入。发布/测试流程与
 `.github/workflows` 的 CI 说明见 `docs/TESTING.md` 与仓库工作流目录（若已启用）。
+
+### NixOS 与 direnv
+
+启用 Nix 的 `nix-command` 和 `flakes` 后，在 NixOS 配置中加入以下设置。若使用 Home Manager，也可以在用户配置中启用这两个选项并打开所用 shell 的集成。
+
+```nix
+programs.direnv = {
+  enable = true;
+  nix-direnv.enable = true;
+};
+```
+
+应用配置并重启终端后，在仓库根目录运行以下命令。首次加载会下载依赖，后续进入目录时由 nix-direnv 复用开发环境。
+
+```bash
+direnv allow
+go test ./...
+go run . --root .
+```
+
+也可以直接运行 `nix develop`，或用 `nix develop -c go run . --bench` 执行无窗口基准。
+开发环境通过 `flake.lock` 固定 nixpkgs，提供 Go、Git 和 Linux 上 mygo 需要的 GTK 4 等动态库。
+默认使用与 CI 一致的 `CGO_ENABLED=0`。运行竞态检测需要 C 编译器和 `CGO_ENABLED=1`。
 
 ## 功能
 
@@ -138,7 +161,8 @@ internal/appui/            mygo 原生 UI：标题栏、Welcome、工作台、�
   background.go            背景图片与玻璃效果
   markdown.go              Markdown 预览 / 分栏 / TOC / 工具栏
   preview*.go              图片 / SVG / PDF / 二进制预览与内容嗅探
-  globalsearch.go          双击 Shift 全局搜索
+  search.go / globalsearch.go  后台文本搜索与双击 Shift 全局搜索
+  files.go                 大文件预览、重载与保存
   livetemplates.go         实时模板（Tab 展开）
   integration*.go          Windows 系统集成（资源管理器右键 / 文件关联）
   theme_editor.go          可视化主题编辑器
@@ -148,7 +172,7 @@ internal/core/             终端 PTY（Windows ConPTY / Unix 管道回退）、
 internal/textenc/          文本编码检测与转换（UTF-8/BOM、UTF-16、GBK/GB18030、
                            Big5、Shift_JIS、ISO-8859-1、Windows-1252）
 internal/term/             终端会话封装
-tools/                     开发辅助脚本（本地工具，不入库包）
+flake.nix / .envrc         Nix 开发环境与 direnv 入口
 scripts/                   跨平台构建脚本（build-all.ps1 / build-all.sh）
 docs/ROADMAP.md            分阶段路线图与完成状态
 docs/UI_GAP.md             UI 差距追踪与验收记录

@@ -176,7 +176,7 @@ type App struct {
 	searchCase  *ui.Signal[bool]
 	searchWord  *ui.Signal[bool]
 	searchRegex *ui.Signal[bool]
-	searchHits  *ui.Signal[[]orbit.SearchHit]
+	panelSearch textSearch
 
 	// find references
 	refs *ui.Signal[[]refItem]
@@ -344,7 +344,7 @@ func New(svc *orbit.Service) *App {
 		searchCase:  ui.NewSignal(false),
 		searchWord:  ui.NewSignal(false),
 		searchRegex: ui.NewSignal(false),
-		searchHits:  sliceSignal([]orbit.SearchHit{}),
+		panelSearch: newTextSearch(),
 
 		refs:        sliceSignal([]refItem{}),
 		gitBranches: sliceSignal([]string{}),
@@ -442,24 +442,6 @@ func New(svc *orbit.Service) *App {
 	return a
 }
 
-// Run opens the window and runs the app until the window closes.
-// hugeFileBufferLimit caps the text handed to the rich editor for very large
-// files. A 100 MB log opens within the Phase 0 budget by showing a read-only
-// head preview; the full file stays untouched on disk.
-const hugeFileBufferLimit = 16 << 20
-
-func largeFileText(text string) (string, bool) {
-	if len(text) <= hugeFileBufferLimit {
-		return text, false
-	}
-	cut := hugeFileBufferLimit
-	if i := strings.LastIndexByte(text[:cut], '\n'); i > cut/2 {
-		cut = i + 1
-	}
-	kept := text[:cut]
-	return kept + fmt.Sprintf("\n\n…… 文件较大（%d MB），已截断为前 %d MB 只读预览 ……\n", (len(text)+(1<<20)-1)>>20, cut>>20), true
-}
-
 func applyAppIcon(w *mygo.Window) error {
 	png, err := assets.FS.ReadFile("icons/app.png")
 	if err != nil {
@@ -475,6 +457,7 @@ func applyAppIcon(w *mygo.Window) error {
 	return nil
 }
 
+// Run opens the window and runs the app until it closes.
 func Run(svc *orbit.Service, root string) error {
 	trace("Run start")
 	// No font registration runs before the first frame: parsing even the two
@@ -756,11 +739,12 @@ func (a *App) applyState(st orbit.State) {
 		a.expanded.Add(st.Project.Root)
 		a.selected.Set(st.Project.Root)
 		a.selectedPaths.Set(nil)
-		a.searchHits.Set(nil)
+		a.panelSearch.clear()
 		a.runConfig.Set(a.detectRunConfig())
 		a.bottomOpen.Set(false)
 	}
 	if st.Project == nil {
+		a.panelSearch.clear()
 		a.closeAllTabs()
 		a.expanded.Clear()
 	}
@@ -788,7 +772,7 @@ func (a *App) showProjectShell(abs string) {
 	if prev == nil || prev.Root != abs {
 		a.closeAllTabs()
 		a.expanded.Clear()
-		a.searchHits.Set(nil)
+		a.panelSearch.clear()
 		a.bottomOpen.Set(false)
 	}
 	a.project.Set(&orbit.Project{Root: abs, Name: name})
@@ -943,7 +927,7 @@ func (a *App) openFile(path string) {
 		a.openPreviewAs(path, t)
 		return
 	}
-	info, err := a.svc.ReadFile(path)
+	info, err := a.svc.ReadEditorFile(path)
 	if err != nil {
 		// An unknown extension may still be binary (e.g. .dill, .pyd, .node):
 		// fall back to the hex preview instead of failing with an error toast.
@@ -954,11 +938,7 @@ func (a *App) openFile(path string) {
 		a.errorToast(err)
 		return
 	}
-	displayText := info.Text
-	truncated := false
-	if info.Large {
-		displayText, truncated = largeFileText(info.Text)
-	}
+	displayText, truncated := editorText(info)
 	buf := editor.NewBuffer(displayText)
 	enc := info.Encoding
 	if enc == "" {
@@ -981,9 +961,9 @@ func (a *App) openFile(path string) {
 		t.st.ChangeColumn = false
 		t.st.Refresh()
 		if truncated {
-			a.toast(fmt.Sprintf("大文件（%d MB）仅加载前 %d MB 预览，只读且不启用高亮/语言服务", len(info.Text)>>20, len(displayText)>>20))
+			a.toast(fmt.Sprintf("大文件（%d MB）仅加载前 %d MB 预览，只读且不启用高亮/语言服务", info.Size>>20, len(displayText)>>20))
 		} else {
-			a.toast(fmt.Sprintf("大文件已以只读模式打开（%d MB），已关闭高亮与语言服务", len(info.Text)>>20))
+			a.toast(fmt.Sprintf("大文件已以只读模式打开（%d MB），已关闭高亮与语言服务", info.Size>>20))
 		}
 	} else {
 		t.off = buf.OnEdit(func(oldSnap, newSnap editor.Snapshot, changes []editor.Change) {
@@ -1008,7 +988,7 @@ func (a *App) openFile(path string) {
 	if p := a.project.Peek(); p != nil {
 		root = p.Root
 	}
-	for dir != "" && strings.HasPrefix(dir, root) && dir != root {
+	for root != "" && dir != root && strings.HasPrefix(dir, root) && dir != filepath.Dir(dir) {
 		a.expanded.Add(dir)
 		dir = filepath.Dir(dir)
 	}
@@ -1325,49 +1305,6 @@ func (a *App) normalizeSplit() {
 	}
 }
 
-func (a *App) saveActive() {
-	t := a.activeTab()
-	if t == nil {
-		return
-	}
-	if setFormatOnSave.Peek() {
-		a.formatSync(t)
-	}
-	a.applySaveCleanups(t)
-	if err := a.svc.SaveFileEncoded(t.path, t.buf.String(), tabEncoding(t)); err != nil {
-		a.errorToast(err)
-		return
-	}
-	t.buf.MarkSaved()
-	a.bump()
-	a.lspDidSave(t)
-	a.applyLight(a.svc.Refresh())
-	a.loadDiagnostics(t.path)
-	a.refreshDiffBases()
-}
-
-func (a *App) saveAll() {
-	for _, t := range a.tabs.Peek() {
-		t := t
-		if !t.buf.Modified() {
-			continue
-		}
-		if setFormatOnSave.Peek() {
-			a.formatSync(t)
-		}
-		a.applySaveCleanups(t)
-		if err := a.svc.SaveFileEncoded(t.path, t.buf.String(), tabEncoding(t)); err != nil {
-			a.errorToast(err)
-			return
-		}
-		t.buf.MarkSaved()
-		a.lspDidSave(t)
-	}
-	a.bump()
-	a.applyLight(a.svc.Refresh())
-	a.refreshDiffBases()
-}
-
 func (a *App) newFile(dir, name string) {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -1574,22 +1511,33 @@ func (a *App) deleteSelected() {
 }
 
 func (a *App) loadDiagnostics(path string) {
-	text := ""
+	if !core.IsGoFile(path) {
+		a.problems.Set(nil)
+		return
+	}
+	var text string
+	open := false
 	for _, t := range a.tabs.Peek() {
+		if !samePath(t.path, path) {
+			continue
+		}
 		if t.large {
 			return
 		}
-		if samePath(t.path, path) && t.buf != nil {
+		if t.buf != nil {
 			text = t.buf.String()
-			break
+			open = true
 		}
+		break
 	}
-	if text == "" {
-		if b, err := os.ReadFile(path); err == nil {
-			text = string(b)
+	safeGo("file diagnostics", func() {
+		if !open {
+			info, err := a.svc.ReadEditorFile(path)
+			if err != nil || info.Large {
+				return
+			}
+			text = info.Text
 		}
-	}
-	safeGo("appui goroutine", func() {
 		issues := a.svc.Diagnostics(path, text)
 		postUI(func() { a.problems.Set(issues) })
 	})
@@ -1603,20 +1551,7 @@ func (a *App) detectRunConfig() string {
 	if tasks := a.svc.RunTasks(); len(tasks) > 0 {
 		return tasks[0].Name
 	}
-	root := p.Root
-	if exists(filepath.Join(root, "go.mod")) {
-		return "go run ."
-	}
-	if exists(filepath.Join(root, "Cargo.toml")) {
-		return "cargo run"
-	}
-	if exists(filepath.Join(root, "package.json")) {
-		return "npm run dev"
-	}
-	if exists(filepath.Join(root, "pyproject.toml")) || exists(filepath.Join(root, "main.py")) {
-		return "python main.py"
-	}
-	return ""
+	return detectRunConfigAt(p.Root)
 }
 
 // detectRunConfigAt picks a default run command from the project type,
@@ -1643,24 +1578,6 @@ func detectRunConfigAt(root string) string {
 func exists(path string) bool {
 	st, err := os.Stat(path)
 	return err == nil && !st.IsDir()
-}
-
-// ---- search ----
-
-func (a *App) search() {
-	q := a.searchQuery.Peek()
-	if strings.TrimSpace(q) == "" {
-		a.searchHits.Set(nil)
-		return
-	}
-	opts := orbit.SearchOptions{
-		CaseSensitive: a.searchCase.Peek(),
-		WholeWord:     a.searchWord.Peek(),
-		Regex:         a.searchRegex.Peek(),
-	}
-	safeGo("appui goroutine", func() {
-		postUI(func() { a.searchHits.Set(a.svc.SearchWith(q, opts)) })
-	})
 }
 
 // ---- run ----
@@ -1950,42 +1867,11 @@ func (a *App) openSettings(tab string) {
 	}
 	settingsOpenSig = a.settingsOpen
 	settingsViewApp = a
-	beginSettingsLoad()
 	a.settingsOpen.Set(true)
 	// The language-server scan stats every tool binary; it runs in the
 	// background so opening the dialog never waits on it.
-	safeGo("appui goroutine", func() { postUI(a.syncSettingsWork) })
-	safeGo("appui goroutine", func() { postUI(a.warmSettingsFonts) })
-}
-
-// warmSettingsFonts loads the installed font list in the background while
-// the settings dialog opens (the font pickers read the cached list), so
-// the first click on a font picker opens at once.
-func (a *App) warmSettingsFonts() {
+	a.syncSettingsWork()
 	loadFontFamilies()
-}
-
-// beginSettingsLoad arms the shimmering placeholder of the settings dialog.
-// The first frame sizes and binds the rows; the placeholder covers that
-// frame so the panel never shows half-built content, then reveals the real
-// rows.
-func beginSettingsLoad() {
-	settingsLoadingMu.Lock()
-	settingsLoadEpoch++
-	epoch := settingsLoadEpoch
-	settingsLoadingMu.Unlock()
-	settingsLoading.Set(true)
-	safeGo("appui goroutine", func() {
-		time.Sleep(90 * time.Millisecond)
-		postUI(func() {
-			settingsLoadingMu.Lock()
-			still := epoch == settingsLoadEpoch
-			settingsLoadingMu.Unlock()
-			if still {
-				settingsLoading.Set(false)
-			}
-		})
-	})
 }
 
 // syncSettingsWork runs the deferred part of opening settings: the
@@ -2014,7 +1900,6 @@ func (a *App) syncSettingsWork() {
 // closeSettings is called once the dialog has left the screen.
 func (a *App) closeSettings() {
 	settingsViewActive.Set(false)
-	settingsLoading.Set(false)
 	settingsViewApp = nil
 }
 
@@ -2282,16 +2167,7 @@ func (a *App) tabMenu(m *ui.Menu, i int) {
 	m.Item("复制路径").OnClick(func() { copyText(t.path) })
 	m.Item("在资源管理器中显示").OnClick(func() { reveal(t.path) })
 	m.Separator()
-	m.Item("重新加载").OnClick(func() {
-		info, err := a.svc.ReadFile(t.path)
-		if err != nil {
-			a.errorToast(err)
-			return
-		}
-		t.buf.Reset(info.Text)
-		a.bump()
-		a.refreshDiffBases()
-	})
+	m.Item("重新加载").OnClick(func() { a.reloadTab(t) })
 }
 
 // editorMenu adds Orbit's items after the editor's own context menu.
